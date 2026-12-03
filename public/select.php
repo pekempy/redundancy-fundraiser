@@ -4,12 +4,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 
-$videos = db()->query('
-    SELECT id, master, show_name, tour, date_text, price_cents, first_seen_at
+$videos = db()->query("
+    SELECT id, master, show_name, tour, date_text, price_cents, first_seen_at,
+           nft_status, cast_list, notes, screenshots_url, encora_url
     FROM videos
     WHERE active = 1
     ORDER BY master, date_text
-')->fetchAll();
+")->fetchAll();
 $newCutoff = time() - 7 * 24 * 60 * 60;
 
 render_head('Pick your videos');
@@ -29,18 +30,50 @@ render_head('Pick your videos');
       <section>
         <h2>Available recordings</h2>
         <div class="video-list">
-          <?php foreach ($videos as $v): ?>
+          <?php foreach ($videos as $v):
+            $heading = implode(' &middot; ', array_filter([
+                e($v['show_name']),
+                e($v['tour']),
+                e($v['date_text']),
+                e($v['master']),
+            ]));
+            $nftStatus = trim((string) $v['nft_status']);
+            $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
+          ?>
             <label class="video-item">
               <input type="checkbox" name="videos[]" value="<?= e($v['id']) ?>" data-price="<?= (int) $v['price_cents'] ?>">
-              <span>
-                <span class="title"><?= e($v['show_name']) ?></span>
-                <?php if (strtotime((string) $v['first_seen_at']) >= $newCutoff): ?>
-                  <span class="badge badge-new">New in!</span>
+              <div class="video-body">
+                <div class="video-top">
+                  <span class="title">
+                    <?= $heading ?>
+                    <?php if (strtotime((string) $v['first_seen_at']) >= $newCutoff): ?>
+                      <span class="badge badge-new">New in!</span>
+                    <?php endif; ?>
+                  </span>
+                  <span class="price"><?= money((int) $v['price_cents']) ?></span>
+                </div>
+                <?php if ($hasNftStatus): ?>
+                  <div class="nft-status"><?= e($nftStatus) ?></div>
                 <?php endif; ?>
-                <br>
-                <span class="meta"><?= e($v['tour']) ?><?= $v['date_text'] ? ' &middot; ' . e($v['date_text']) : '' ?></span>
-              </span>
-              <span class="price"><?= money((int) $v['price_cents']) ?></span>
+                <?php if ($v['cast_list']): ?>
+                  <div class="cast"><?= e($v['cast_list']) ?></div>
+                <?php endif; ?>
+                <?php if ($v['notes']): ?>
+                  <div class="notes"><?= e($v['notes']) ?></div>
+                <?php endif; ?>
+                <?php if ($v['screenshots_url'] || $v['encora_url']): ?>
+                  <div class="video-links">
+                    <?php if ($v['screenshots_url']): ?>
+                      <a class="btn-small" href="<?= e($v['screenshots_url']) ?>" target="_blank" rel="noopener">Screenshots</a>
+                    <?php endif; ?>
+                    <?php if ($v['encora_url']): ?>
+                      <a class="icon-btn" href="<?= e($v['encora_url']) ?>" target="_blank" rel="noopener" title="View on Encora">
+                        <img src="https://encora.it/images/favicon.png" alt="Encora" width="16" height="16">
+                      </a>
+                    <?php endif; ?>
+                  </div>
+                <?php endif; ?>
+              </div>
             </label>
           <?php endforeach; ?>
         </div>

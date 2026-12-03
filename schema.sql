@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS videos (
   screenshots_url TEXT,
   encora_url TEXT,
   notes TEXT,
+  nft_status TEXT,
+  cast_list TEXT,
   active INTEGER NOT NULL DEFAULT 1,
   first_seen_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

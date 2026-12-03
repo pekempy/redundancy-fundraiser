@@ -38,4 +38,10 @@ function migrate_videos_table(PDO $pdo): void
     if (!in_array('first_seen_at', $columns, true)) {
         $pdo->exec("ALTER TABLE videos ADD COLUMN first_seen_at TEXT NOT NULL DEFAULT '1970-01-01 00:00:00'");
     }
+    if (!in_array('nft_status', $columns, true)) {
+        $pdo->exec('ALTER TABLE videos ADD COLUMN nft_status TEXT');
+    }
+    if (!in_array('cast_list', $columns, true)) {
+        $pdo->exec('ALTER TABLE videos ADD COLUMN cast_list TEXT');
+    }
 }

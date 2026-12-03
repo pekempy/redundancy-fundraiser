@@ -25,8 +25,8 @@ $pdo->beginTransaction();
 $pdo->exec('UPDATE videos SET active = 0');
 
 $stmt = $pdo->prepare('
-    INSERT INTO videos (id, master, show_name, tour, date_text, price_cents, screenshots_url, encora_url, notes, active, first_seen_at, updated_at)
-    VALUES (:id, :master, :show, :tour, :date, :price, :screenshots, :encora, :notes, 1, :updated, :updated)
+    INSERT INTO videos (id, master, show_name, tour, date_text, price_cents, screenshots_url, encora_url, notes, nft_status, cast_list, active, first_seen_at, updated_at)
+    VALUES (:id, :master, :show, :tour, :date, :price, :screenshots, :encora, :notes, :nft_status, :cast_list, 1, :updated, :updated)
     ON CONFLICT(id) DO UPDATE SET
         master = excluded.master,
         show_name = excluded.show_name,
@@ -36,6 +36,8 @@ $stmt = $pdo->prepare('
         screenshots_url = excluded.screenshots_url,
         encora_url = excluded.encora_url,
         notes = excluded.notes,
+        nft_status = excluded.nft_status,
+        cast_list = excluded.cast_list,
         active = 1,
         updated_at = excluded.updated_at
 ');
@@ -52,6 +54,8 @@ foreach ($videos as $v) {
         'screenshots' => $v['screenshots_url'],
         'encora' => $v['encora_url'],
         'notes' => $v['notes'],
+        'nft_status' => $v['nft_status'],
+        'cast_list' => $v['cast_list'],
         'updated' => $now,
     ]);
 }
