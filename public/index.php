@@ -16,7 +16,6 @@ if ($lastUpdatedRaw) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Encora Dev - Redundancy Fundraiser</title>
-<meta name="description" content="Help support TroubledMind, solo developer of Encora, facing redundancy this Christmas.">
 <style>
   :root {
     color-scheme: dark;
