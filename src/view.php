@@ -41,3 +41,17 @@ function extract_performers(?string $castList): array
     }
     return array_values(array_unique($names));
 }
+
+/** Renders a cast list as safe HTML with each performer's name wrapped for highlighting. */
+function render_cast(?string $castList): string
+{
+    if (!$castList) {
+        return '';
+    }
+    $escaped = e($castList);
+    return (string) preg_replace_callback('/(^|,\s*)([^,()]+)\(/', static function (array $m): string {
+        $separator = $m[1];
+        $name = rtrim(trim($m[2]), '* ');
+        return $separator . '<span class="performer">' . $name . '</span> (';
+    }, $escaped);
+}

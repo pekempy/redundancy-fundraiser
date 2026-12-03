@@ -112,7 +112,7 @@ render_head('Pick your videos');
                   <button type="button" class="expand-toggle">Show details <span class="chevron">&#9662;</span></button>
                   <div class="video-details">
                     <?php if ($v['cast_list']): ?>
-                      <div class="cast"><strong>Cast:</strong> <?= e($v['cast_list']) ?></div>
+                      <div class="cast"><strong>Cast:</strong> <?= render_cast($v['cast_list']) ?></div>
                     <?php endif; ?>
                     <?php if ($v['notes']): ?>
                       <div class="notes"><strong>Notes:</strong> <?= e($v['notes']) ?></div>
