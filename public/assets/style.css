@@ -8,6 +8,7 @@
   --accent: #6ea8fe;
   --success: #4caf7d;
   --error: #e5637a;
+  --warning: #e6b400;
   --performer: #d9a86c;
 }
 * { box-sizing: border-box; }
@@ -66,6 +67,7 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 /* Video picker */
 .video-list { display: flex; flex-direction: column; gap: 0.75rem; }
 .video-item {
+  position: relative;
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
@@ -73,6 +75,7 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.9rem 1rem;
+  overflow: hidden;
 }
 .video-item input[type="checkbox"] { margin-top: 0.3rem; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .video-body { flex: 1; min-width: 0; }
@@ -81,7 +84,7 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 .video-item .price { font-weight: 600; color: var(--accent); white-space: nowrap; margin-left: auto; }
 .video-item .nft-status { color: var(--error); font-weight: 700; font-size: 0.9rem; margin-top: 0.3rem; }
 .video-item .cast { color: var(--muted); font-size: 0.85rem; margin-top: 0.3rem; }
-.video-item .cast .performer { color: var(--performer); font-weight: 600; }
+.video-item .cast .performer.performer-match { color: var(--performer); font-weight: 600; }
 .video-item .notes { color: var(--muted); font-size: 0.85rem; margin-top: 0.3rem; }
 .video-links { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
 .btn-small {
@@ -228,7 +231,20 @@ th { color: var(--muted); font-weight: 600; }
 .badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
 .badge-pending { background: rgba(154, 163, 178, 0.2); color: var(--muted); }
 .badge-confirmed { background: rgba(76, 175, 125, 0.2); color: var(--success); }
-.badge-new { background: rgba(110, 168, 254, 0.2); color: var(--accent); margin-left: 0.4rem; }
+.video-item .badge-new {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: block;
+  background: var(--warning);
+  color: #1a1400;
+  border-radius: 0 9px 0 9px;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-left: 0;
+}
+.video-item:has(.badge-new) { padding-top: 2.1rem; }
 
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-scroll table { min-width: 480px; }

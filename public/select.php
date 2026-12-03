@@ -271,6 +271,12 @@ render_head('Pick your videos');
       item.style.display = matches ? '' : 'none';
       if (matches) anyVisible = true;
 
+      item.querySelectorAll('.performer').forEach(span => {
+        const name = span.textContent.trim().toLowerCase();
+        const isMatch = performerTerms.length > 0 && performerTerms.some(term => name.includes(term));
+        span.classList.toggle('performer-match', isMatch);
+      });
+
       const toggle = item.querySelector('.expand-toggle');
       if (matches && active) {
         item.classList.add('expanded');
