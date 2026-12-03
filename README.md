@@ -28,11 +28,17 @@ tell the difference from a wrong password.
 
 ## Deploy (Docker)
 
+Prebuilt image (pushed automatically by `.github/workflows/docker-publish.yml`
+on every push to `main`): `ghcr.io/pekempy/redundancy-fundraiser:latest`.
+
 ```
 cp .env.example .env   # fill in values
-docker compose up -d --build
+docker pull ghcr.io/pekempy/redundancy-fundraiser:latest
+docker compose up -d   # or: docker run -d -p 8080:80 --env-file .env ghcr.io/pekempy/redundancy-fundraiser:latest
 docker compose exec fundraiser php scripts/init_admin.php <username> <password>
 ```
+
+Building locally instead: `docker compose up -d --build`.
 
 Data (SQLite db + sync logs) persists in the `fundraiser-data`/`fundraiser-logs`
 named volumes, independent of image rebuilds.
