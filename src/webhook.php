@@ -6,20 +6,24 @@ require_once __DIR__ . '/config.php';
 /**
  * POSTs a JSON payload to a webhook URL (e.g. a Google Apps Script Web App).
  * Apps Script responds with a 302 to a googleusercontent.com content URL, so
- * redirects must be followed to see the real result. The timeout is generous:
- * cold starts take several seconds, and the receiving script may itself wait
- * up to 30s on a LockService lock when requests land close together, so this
- * must stay comfortably above that. Returns whether it succeeded; failures
- * are logged instead of silently swallowed.
+ * redirects must be followed to see the real result. The timeout is very
+ * generous: cold starts take several seconds, and the receiving script may
+ * itself wait up to 30s on a LockService lock when requests land close
+ * together, plus Google's own occasional slow responses. Also lifts PHP's
+ * own max_execution_time (30s by default under Apache), which would
+ * otherwise kill this request before curl's own timeout ever got a chance.
+ * Returns whether it succeeded; failures are logged instead of swallowed.
  */
 function send_webhook(string $url, array $payload): bool
 {
+    set_time_limit(180);
+
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_TIMEOUT => 45,
+        CURLOPT_TIMEOUT => 120,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS => 5,
