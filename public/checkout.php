@@ -90,12 +90,14 @@ render_head('Thanks, almost done');
   <section>
     <h2>Your selection</h2>
     <div class="table-scroll"><table>
-      <thead><tr><th>Show</th><th>Tour</th><th>Price</th></tr></thead>
+      <thead><tr><th>Show</th><th>Tour</th><th>Date</th><th>Master</th><th>Price</th></tr></thead>
       <tbody>
         <?php foreach ($matched as $v): ?>
           <tr>
             <td><?= e($v['show_name']) ?></td>
             <td><?= e($v['tour']) ?></td>
+            <td><?= e($v['date_text']) ?></td>
+            <td><?= e($v['master']) ?></td>
             <td><?= money((int) $v['price_cents']) ?></td>
           </tr>
         <?php endforeach; ?>
