@@ -50,5 +50,4 @@ Requires PHP's `pdo_sqlite` extension.
 
 ## Content TODO
 
-- Add terms / rules of engagement in the `<details>` block in `public/index.html`.
 - Decide a real donation-calculation rule beyond flat `$10`/video + sheet `Price` override.
