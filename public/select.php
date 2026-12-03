@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 
+$paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
+
 $videos = db()->query("
     SELECT id, master, show_name, tour, date_text, price_cents, first_seen_at,
            nft_status, cast_list, notes, screenshots_url, encora_url
@@ -68,7 +70,8 @@ render_head('Pick your videos');
       </datalist>
     </div>
 
-    <form method="post" action="checkout.php" id="pick-form">
+    <form method="post" action="checkout.php" id="pick-form" data-paypal-handle="<?= e($paypalHandle) ?>">
+      <input type="hidden" name="paypal_opened" id="paypal-opened-flag" value="0">
       <section>
         <h2>Available recordings</h2>
         <div class="video-list">
@@ -173,6 +176,9 @@ render_head('Pick your videos');
   const discountNoteEl = document.getElementById('discount-note');
   const submitBtn = document.getElementById('submit-btn');
   const noResults = document.getElementById('no-results');
+  const paypalOpenedFlag = document.getElementById('paypal-opened-flag');
+  const paypalHandle = form.dataset.paypalHandle;
+  let currentTotalCents = 0;
 
   function bulkDiscountRate(count) {
     if (count >= 10) return 0.20;
@@ -191,6 +197,7 @@ render_head('Pick your videos');
       totalCents = Math.ceil(rawTotalCents / 100) * 100;
       discountCents = subtotalCents - totalCents;
     }
+    currentTotalCents = totalCents;
 
     countEl.textContent = selected.length;
     totalEl.textContent = '$' + (totalCents / 100).toFixed(2);
@@ -202,6 +209,15 @@ render_head('Pick your videos');
   checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));
   updateSummary();
 
+  // Open PayPal the instant the user submits, in the same click gesture,
+  // instead of waiting for the server round-trip (DB write + webhook) to finish.
+  form.addEventListener('submit', () => {
+    const amount = (currentTotalCents / 100).toFixed(2);
+    const paypalUrl = 'https://paypal.me/' + paypalHandle + '/' + amount;
+    window.open(paypalUrl, '_blank', 'noopener');
+    paypalOpenedFlag.value = '1';
+    // Let the form's own submission continue to checkout.php as normal.
+  });
   // Collapsible card details.
   document.querySelectorAll('.expand-toggle').forEach(btn => {
     btn.addEventListener('click', () => {

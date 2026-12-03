@@ -87,6 +87,7 @@ if ($webhookUrl) {
 $paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
 $amount = number_format($totalCents / 100, 2, '.', '');
 $paypalUrl = "https://paypal.me/{$paypalHandle}/{$amount}";
+$paypalAlreadyOpened = ($_POST['paypal_opened'] ?? '') === '1';
 
 function send_webhook(string $url, array $payload): void
 {
@@ -109,6 +110,8 @@ render_head('Thanks, almost done');
     <h1>Almost done</h1>
     <p class="brand">We've opened PayPal in a new tab for you.</p>
   </header>
+
+  <p class="warning-note">Please don't close or leave this page until it's finished loading &mdash; we're still recording your donation.</p>
 
   <section>
     <h2>Your selection</h2>
@@ -147,7 +150,9 @@ render_head('Thanks, almost done');
 
   <p><a class="btn btn-secondary" href="select.php">Pick different videos</a></p>
 </main>
+<?php if (!$paypalAlreadyOpened): ?>
 <script>
 window.open(<?= json_encode($paypalUrl) ?>, '_blank', 'noopener');
 </script>
+<?php endif; ?>
 <?php render_foot(); ?>
