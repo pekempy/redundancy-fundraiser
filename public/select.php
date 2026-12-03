@@ -57,12 +57,12 @@ render_head('Pick your videos');
           <option value="<?= e($master) ?>"><?= e($master) ?></option>
         <?php endforeach; ?>
       </select>
-      <select id="filter-performer">
-        <option value="">All performers</option>
+      <input type="text" id="filter-performer" list="performer-options" placeholder="Performer(s), comma separated" autocomplete="off">
+      <datalist id="performer-options">
         <?php foreach ($performers as $performer): ?>
-          <option value="<?= e($performer) ?>"><?= e($performer) ?></option>
+          <option value="<?= e($performer) ?>">
         <?php endforeach; ?>
-      </select>
+      </datalist>
     </div>
 
     <form method="post" action="checkout.php" id="pick-form">
@@ -196,8 +196,8 @@ render_head('Pick your videos');
     const q = searchText.value.trim().toLowerCase();
     const show = filterShow.value.toLowerCase();
     const master = filterMaster.value.toLowerCase();
-    const performer = filterPerformer.value.toLowerCase();
-    const active = q !== '' || show !== '' || master !== '' || performer !== '';
+    const performerTerms = filterPerformer.value.split(',').map(p => p.trim().toLowerCase()).filter(p => p !== '');
+    const active = q !== '' || show !== '' || master !== '' || performerTerms.length > 0;
 
     let anyVisible = false;
 
@@ -205,8 +205,9 @@ render_head('Pick your videos');
       const matchesText = q === '' || (item.dataset.search || '').includes(q);
       const matchesShow = show === '' || (item.dataset.show || '').toLowerCase() === show;
       const matchesMaster = master === '' || (item.dataset.master || '').toLowerCase() === master;
-      const itemPerformers = (item.dataset.performers || '').split('|');
-      const matchesPerformer = performer === '' || itemPerformers.includes(performer);
+      const itemPerformers = item.dataset.performers || '';
+      const matchesPerformer = performerTerms.length === 0
+        || performerTerms.some(term => itemPerformers.includes(term));
       const matches = matchesText && matchesShow && matchesMaster && matchesPerformer;
 
       item.style.display = matches ? '' : 'none';
