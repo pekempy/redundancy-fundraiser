@@ -58,7 +58,8 @@ render_head('Pick your videos');
       </select>
       <div class="tag-input" id="performer-tag-input">
         <span class="tags" id="performer-tags"></span>
-        <input type="text" id="filter-performer" list="performer-options" placeholder="Type a performer, press Enter" autocomplete="off">
+        <input type="text" id="filter-performer" placeholder="Type a performer, press Enter" autocomplete="off">
+        <ul class="performer-suggestions" id="performer-suggestions" hidden></ul>
       </div>
       <datalist id="performer-options">
         <?php foreach ($performers as $performer): ?>
@@ -255,20 +256,79 @@ render_head('Pick your videos');
     applyFilters();
   }
 
+  const suggestionsEl = document.getElementById('performer-suggestions');
+  let activeSuggestion = -1;
+
+  function closeSuggestions() {
+    suggestionsEl.hidden = true;
+    suggestionsEl.innerHTML = '';
+    activeSuggestion = -1;
+  }
+
+  function renderSuggestions() {
+    const q = filterPerformer.value.trim().toLowerCase();
+    const taken = performerTags.map(t => t.toLowerCase());
+    const matches = q === ''
+      ? []
+      : performerOptions.filter((name, i) => performerOptionsLower[i].includes(q) && !taken.includes(performerOptionsLower[i])).slice(0, 50);
+
+    if (matches.length === 0) {
+      closeSuggestions();
+      return;
+    }
+
+    suggestionsEl.innerHTML = '';
+    matches.forEach((name, idx) => {
+      const li = document.createElement('li');
+      li.textContent = name;
+      li.className = idx === activeSuggestion ? 'active' : '';
+      li.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        addPerformerTag(name);
+        closeSuggestions();
+      });
+      suggestionsEl.appendChild(li);
+    });
+    suggestionsEl.hidden = false;
+  }
+
+  filterPerformer.addEventListener('input', () => {
+    activeSuggestion = -1;
+    renderSuggestions();
+  });
+  filterPerformer.addEventListener('focus', renderSuggestions);
+  document.addEventListener('click', (e) => {
+    if (!document.getElementById('performer-tag-input').contains(e.target)) {
+      closeSuggestions();
+    }
+  });
+
   filterPerformer.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    const items = Array.from(suggestionsEl.children);
+    if (e.key === 'ArrowDown' && items.length > 0) {
       e.preventDefault();
-      addPerformerTag(filterPerformer.value);
+      activeSuggestion = Math.min(activeSuggestion + 1, items.length - 1);
+      renderSuggestions();
+      items[activeSuggestion] && items[activeSuggestion].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp' && items.length > 0) {
+      e.preventDefault();
+      activeSuggestion = Math.max(activeSuggestion - 1, 0);
+      renderSuggestions();
+      items[activeSuggestion] && items[activeSuggestion].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeSuggestion >= 0 && items[activeSuggestion]) {
+        addPerformerTag(items[activeSuggestion].textContent);
+      } else {
+        addPerformerTag(filterPerformer.value);
+      }
+      closeSuggestions();
+    } else if (e.key === 'Escape') {
+      closeSuggestions();
     } else if (e.key === 'Backspace' && filterPerformer.value === '' && performerTags.length > 0) {
       performerTags.pop();
       renderPerformerTags();
       applyFilters();
-    }
-  });
-  // Picking a suggestion from the datalist fires 'input' with an exact match; commit it as a tag right away.
-  filterPerformer.addEventListener('input', () => {
-    if (performerOptionsLower.includes(filterPerformer.value.toLowerCase())) {
-      addPerformerTag(filterPerformer.value);
     }
   });
 

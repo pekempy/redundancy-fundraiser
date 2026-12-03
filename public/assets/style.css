@@ -136,6 +136,7 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 }
 .search-bar input[type="search"] { flex: 2 1 220px; }
 .search-bar .tag-input {
+  position: relative;
   flex: 1 1 220px;
   min-width: 0;
   display: flex;
@@ -175,6 +176,33 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
   font-size: 1rem;
   line-height: 1;
   padding: 0 0.3rem;
+}
+.performer-suggestions {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.performer-suggestions li {
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.performer-suggestions li:hover,
+.performer-suggestions li.active {
+  background: rgba(110, 168, 254, 0.18);
+  color: var(--accent);
 }
 
 .expand-toggle {
