@@ -58,7 +58,7 @@ render_head('Admin');
     <?php if (!$submissions): ?>
       <p class="muted">No submissions yet.</p>
     <?php else: ?>
-      <table>
+      <div class="table-scroll"><table>
         <thead>
           <tr><th>#</th><th>Email</th><th>Videos</th><th>Total</th><th>Status</th><th>Submitted</th><th></th></tr>
         </thead>
@@ -88,7 +88,7 @@ render_head('Admin');
             </tr>
           <?php endforeach; ?>
         </tbody>
-      </table>
+      </table></div>
     <?php endif; ?>
   </section>
 </main>

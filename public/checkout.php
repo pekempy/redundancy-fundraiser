@@ -103,7 +103,7 @@ render_head('Thanks, almost done');
 
   <section>
     <h2>Your selection</h2>
-    <table>
+    <div class="table-scroll"><table>
       <thead><tr><th>Show</th><th>Tour</th><th>Price</th></tr></thead>
       <tbody>
         <?php foreach ($matched as $v): ?>
@@ -114,7 +114,7 @@ render_head('Thanks, almost done');
           </tr>
         <?php endforeach; ?>
       </tbody>
-    </table>
+    </table></div>
     <p style="margin-top:1rem;"><strong>Total suggested donation: <?= money($totalCents) ?></strong></p>
   </section>
 

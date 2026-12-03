@@ -57,7 +57,10 @@ render_head('Pick your videos');
           <option value="<?= e($master) ?>"><?= e($master) ?></option>
         <?php endforeach; ?>
       </select>
-      <input type="text" id="filter-performer" list="performer-options" placeholder="Performer(s), comma separated" autocomplete="off">
+      <div class="tag-input" id="performer-tag-input">
+        <span class="tags" id="performer-tags"></span>
+        <input type="text" id="filter-performer" list="performer-options" placeholder="Type a performer, press Enter" autocomplete="off">
+      </div>
       <datalist id="performer-options">
         <?php foreach ($performers as $performer): ?>
           <option value="<?= e($performer) ?>">
@@ -191,12 +194,67 @@ render_head('Pick your videos');
   const filterShow = document.getElementById('filter-show');
   const filterMaster = document.getElementById('filter-master');
   const filterPerformer = document.getElementById('filter-performer');
+  const performerTagsEl = document.getElementById('performer-tags');
+  const performerOptions = Array.from(document.querySelectorAll('#performer-options option')).map(o => o.value);
+  const performerOptionsLower = performerOptions.map(p => p.toLowerCase());
+  let performerTags = [];
+
+  function renderPerformerTags() {
+    performerTagsEl.innerHTML = '';
+    performerTags.forEach((name, idx) => {
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = name;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'tag-remove';
+      remove.textContent = '\u00d7';
+      remove.setAttribute('aria-label', 'Remove ' + name);
+      remove.addEventListener('click', () => {
+        performerTags.splice(idx, 1);
+        renderPerformerTags();
+        applyFilters();
+      });
+      tag.appendChild(remove);
+      performerTagsEl.appendChild(tag);
+    });
+  }
+
+  function addPerformerTag(raw) {
+    const name = raw.trim();
+    if (name === '') return;
+    const lower = name.toLowerCase();
+    if (performerTags.some(t => t.toLowerCase() === lower)) return;
+    // Prefer the datalist's canonical casing when the typed text matches one.
+    const matchIdx = performerOptionsLower.indexOf(lower);
+    performerTags.push(matchIdx !== -1 ? performerOptions[matchIdx] : name);
+    renderPerformerTags();
+    filterPerformer.value = '';
+    applyFilters();
+  }
+
+  filterPerformer.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addPerformerTag(filterPerformer.value);
+    } else if (e.key === 'Backspace' && filterPerformer.value === '' && performerTags.length > 0) {
+      performerTags.pop();
+      renderPerformerTags();
+      applyFilters();
+    }
+  });
+  // Picking a suggestion from the datalist fires 'input' with an exact match; commit it as a tag right away.
+  filterPerformer.addEventListener('input', () => {
+    if (performerOptionsLower.includes(filterPerformer.value.toLowerCase())) {
+      addPerformerTag(filterPerformer.value);
+    }
+  });
 
   function applyFilters() {
     const q = searchText.value.trim().toLowerCase();
     const show = filterShow.value.toLowerCase();
     const master = filterMaster.value.toLowerCase();
-    const performerTerms = filterPerformer.value.split(',').map(p => p.trim().toLowerCase()).filter(p => p !== '');
+    const performerTerms = performerTags.map(p => p.toLowerCase());
     const active = q !== '' || show !== '' || master !== '' || performerTerms.length > 0;
 
     let anyVisible = false;
@@ -228,7 +286,7 @@ render_head('Pick your videos');
     noResults.style.display = anyVisible ? 'none' : '';
   }
 
-  [searchText, filterShow, filterMaster, filterPerformer].forEach(el => {
+  [searchText, filterShow, filterMaster].forEach(el => {
     el.addEventListener('input', applyFilters);
     el.addEventListener('change', applyFilters);
   });
