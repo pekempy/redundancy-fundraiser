@@ -183,8 +183,13 @@ render_head('Pick your videos');
     const selected = checkboxes.filter(cb => cb.checked);
     const subtotalCents = selected.reduce((sum, cb) => sum + parseInt(cb.dataset.price, 10), 0);
     const rate = bulkDiscountRate(selected.length);
-    const discountCents = Math.round(subtotalCents * rate);
-    const totalCents = subtotalCents - discountCents;
+    let totalCents = subtotalCents;
+    let discountCents = 0;
+    if (rate > 0) {
+      const rawTotalCents = subtotalCents * (1 - rate);
+      totalCents = Math.ceil(rawTotalCents / 100) * 100;
+      discountCents = subtotalCents - totalCents;
+    }
 
     countEl.textContent = selected.length;
     totalEl.textContent = '$' + (totalCents / 100).toFixed(2);

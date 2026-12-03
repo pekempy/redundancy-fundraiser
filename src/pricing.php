@@ -17,12 +17,25 @@ function bulk_discount_rate(int $itemCount): float
 function apply_bulk_discount(int $itemCount, int $subtotalCents): array
 {
     $rate = bulk_discount_rate($itemCount);
-    $discountCents = (int) round($subtotalCents * $rate);
+
+    if ($rate <= 0.0) {
+        return [
+            'rate' => 0.0,
+            'subtotal_cents' => $subtotalCents,
+            'discount_cents' => 0,
+            'total_cents' => $subtotalCents,
+        ];
+    }
+
+    $rawTotalCents = $subtotalCents * (1 - $rate);
+    // Round the discounted total up to the nearest whole dollar.
+    $totalCents = (int) (ceil($rawTotalCents / 100) * 100);
+    $discountCents = $subtotalCents - $totalCents;
 
     return [
         'rate' => $rate,
         'subtotal_cents' => $subtotalCents,
         'discount_cents' => $discountCents,
-        'total_cents' => $subtotalCents - $discountCents,
+        'total_cents' => $totalCents,
     ];
 }
