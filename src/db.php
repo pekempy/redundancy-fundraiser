@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/config.php';
+
+function db(): PDO
+{
+    static $pdo;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    $dbPath = env('DB_PATH', 'data/app.sqlite');
+    $fullPath = str_starts_with($dbPath, '/') ? $dbPath : root_path($dbPath);
+
+    $dir = dirname($fullPath);
+    if (!is_dir($dir)) {
+        mkdir($dir, 0775, true);
+    }
+
+    $pdo = new PDO('sqlite:' . $fullPath);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec('PRAGMA foreign_keys = ON');
+    $pdo->exec('PRAGMA journal_mode = WAL');
+
+    $schemaPath = root_path('schema.sql');
+    $pdo->exec((string) file_get_contents($schemaPath));
+    migrate_videos_table($pdo);
+
+    return $pdo;
+}
+
+/** Adds columns introduced after the initial schema to databases created before them. */
+function migrate_videos_table(PDO $pdo): void
+{
+    $columns = array_column($pdo->query('PRAGMA table_info(videos)')->fetchAll(), 'name');
+    if (!in_array('first_seen_at', $columns, true)) {
+        $pdo->exec("ALTER TABLE videos ADD COLUMN first_seen_at TEXT NOT NULL DEFAULT '1970-01-01 00:00:00'");
+    }
+}

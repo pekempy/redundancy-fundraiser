@@ -1,0 +1,136 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/db.php';
+require_once __DIR__ . '/../src/view.php';
+require_once __DIR__ . '/../src/auth.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: select.php');
+    exit;
+}
+
+$email = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
+$videoIds = array_values(array_unique(array_filter((array) ($_POST['videos'] ?? []), 'is_string')));
+
+if ($email === false || !$videoIds) {
+    render_head('Something went wrong');
+    echo '<main><section><h1>Hold on</h1><p>Pick at least one video and enter a valid email address.</p>';
+    echo '<p><a class="btn btn-secondary" href="select.php">Back to the video list</a></p></section></main>';
+    render_foot();
+    exit;
+}
+
+$placeholders = implode(',', array_fill(0, count($videoIds), '?'));
+$stmt = db()->prepare("SELECT id, master, show_name, tour, price_cents FROM videos WHERE active = 1 AND id IN ($placeholders)");
+$stmt->execute($videoIds);
+$matched = $stmt->fetchAll();
+
+if (!$matched) {
+    render_head('Something went wrong');
+    echo '<main><section><h1>Hold on</h1><p>Those selections are no longer available. Please pick again.</p>';
+    echo '<p><a class="btn btn-secondary" href="select.php">Back to the video list</a></p></section></main>';
+    render_foot();
+    exit;
+}
+
+$totalCents = array_sum(array_column($matched, 'price_cents'));
+
+$pdo = db();
+$pdo->beginTransaction();
+$pdo->prepare('INSERT INTO submissions (email, total_cents, status, ip, created_at) VALUES (:email, :total, :status, :ip, :created)')
+    ->execute([
+        'email' => $email,
+        'total' => $totalCents,
+        'status' => 'pending',
+        'ip' => client_ip(),
+        'created' => gmdate('Y-m-d H:i:s'),
+    ]);
+$submissionId = (int) $pdo->lastInsertId();
+
+$itemStmt = $pdo->prepare('
+    INSERT INTO submission_items (submission_id, video_id, master, show_name, tour, price_cents)
+    VALUES (:sid, :vid, :master, :show, :tour, :price)
+');
+foreach ($matched as $v) {
+    $itemStmt->execute([
+        'sid' => $submissionId,
+        'vid' => $v['id'],
+        'master' => $v['master'],
+        'show' => $v['show_name'],
+        'tour' => $v['tour'],
+        'price' => $v['price_cents'],
+    ]);
+}
+$pdo->commit();
+
+$webhookUrl = env('WEBHOOK_URL', '');
+if ($webhookUrl) {
+    send_webhook($webhookUrl, [
+        'event' => 'submission.created',
+        'submission_id' => $submissionId,
+        'email' => $email,
+        'total_cents' => $totalCents,
+        'items' => $matched,
+    ]);
+}
+
+$paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
+$amount = number_format($totalCents / 100, 2, '.', '');
+$paypalUrl = "https://paypal.me/{$paypalHandle}/{$amount}";
+
+function send_webhook(string $url, array $payload): void
+{
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($payload),
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_TIMEOUT => 5,
+        CURLOPT_RETURNTRANSFER => true,
+    ]);
+    curl_exec($ch);
+    curl_close($ch);
+}
+
+render_head('Thanks, almost done');
+?>
+<main>
+  <header>
+    <h1>Almost done</h1>
+    <p class="brand">We've opened PayPal in a new tab for you.</p>
+  </header>
+
+  <section>
+    <h2>Your selection</h2>
+    <table>
+      <thead><tr><th>Show</th><th>Tour</th><th>Price</th></tr></thead>
+      <tbody>
+        <?php foreach ($matched as $v): ?>
+          <tr>
+            <td><?= e($v['show_name']) ?></td>
+            <td><?= e($v['tour']) ?></td>
+            <td><?= money((int) $v['price_cents']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+    <p style="margin-top:1rem;"><strong>Total suggested donation: <?= money($totalCents) ?></strong></p>
+  </section>
+
+  <section>
+    <h2>What happens next</h2>
+    <p>
+      Complete your donation in the PayPal tab that just opened (amount pre-filled to <?= money($totalCents) ?>).
+      Once it's confirmed on our end, we'll email your video links to <strong><?= e($email) ?></strong>.
+      This can take up to <strong>7 days</strong>, so hang tight.
+    </p>
+    <p class="muted">Didn't see the PayPal tab? <a href="<?= e($paypalUrl) ?>" target="_blank" rel="noopener">Open it here</a>.</p>
+  </section>
+
+  <p><a class="btn btn-secondary" href="select.php">Pick different videos</a></p>
+</main>
+<script>
+window.open(<?= json_encode($paypalUrl) ?>, '_blank', 'noopener');
+</script>
+<?php render_foot(); ?>
