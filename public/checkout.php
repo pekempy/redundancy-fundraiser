@@ -24,7 +24,7 @@ if ($email === false || !$videoIds) {
 }
 
 $placeholders = implode(',', array_fill(0, count($videoIds), '?'));
-$stmt = db()->prepare("SELECT id, master, show_name, tour, price_cents FROM videos WHERE active = 1 AND id IN ($placeholders)");
+$stmt = db()->prepare("SELECT id, master, show_name, tour, date_text, price_cents FROM videos WHERE active = 1 AND id IN ($placeholders)");
 $stmt->execute($videoIds);
 $matched = $stmt->fetchAll();
 
