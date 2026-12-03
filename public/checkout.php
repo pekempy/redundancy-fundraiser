@@ -85,7 +85,7 @@ render_head('Thanks, almost done');
     <p class="brand">We've opened PayPal in a new tab for you.</p>
   </header>
 
-  <p class="warning-note" id="warning-note">Please don't close or leave this page until it's finished loading &mdash; we're still recording your donation.</p>
+  <p class="warning-note" id="warning-note">Please don't close or leave this page until it's finished loading. We're still recording your donation.</p>
 
   <section>
     <h2>Your selection</h2>
@@ -153,7 +153,7 @@ if ($webhookUrl) {
 }
 
 $doneMessage = $webhookOk
-    ? "All done \u2014 you're safe to leave this page now."
+    ? "All done, you're safe to leave this page now."
     : "Your donation is recorded; we just couldn't confirm it hit our tracking sheet. Don't worry, nothing's lost.";
 ?>
 <script>
