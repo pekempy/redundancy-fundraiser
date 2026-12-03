@@ -7,7 +7,7 @@ Target host: `fundraiser.prelude.chat`.
 
 ## Flow
 
-1. `public/index.html` — splash page, links to the picker.
+1. `public/index.php` — splash page, links to the picker.
 2. `public/select.php` — pick videos, floating bar shows live count/total.
 3. `public/checkout.php` — records the submission (email + selections), opens
    PayPal in a new tab with the total pre-filled, shows a confirmation summary

@@ -1,3 +1,15 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/db.php';
+
+$lastUpdatedRaw = db()->query('SELECT MAX(updated_at) FROM videos')->fetchColumn();
+$lastUpdated = null;
+if ($lastUpdatedRaw) {
+    $dt = new DateTime($lastUpdatedRaw, new DateTimeZone('UTC'));
+    $lastUpdated = $dt->format('F j, Y \a\t H:i') . ' GMT';
+}
+?>
 <!doctype html>
 <html lang="en">
 <head>
@@ -107,7 +119,6 @@
 <main>
   <header>
     <h1>Encora Dev - Redundancy Fundraising</h1>
-    <p class="brand">fundraiser.prelude.chat</p>
   </header>
 
   <section>
@@ -144,6 +155,12 @@
       out by email once your donation's confirmed.
     </p>
     <a class="btn btn-primary" href="select.php">Pick your videos</a>
+    <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">
+      More recordings may get added as things come in.
+      <?php if ($lastUpdated): ?>
+        <br>Last updated: <?= htmlspecialchars($lastUpdated, ENT_QUOTES, 'UTF-8') ?>.
+      <?php endif; ?>
+    </p>
   </section>
 
   <details>
