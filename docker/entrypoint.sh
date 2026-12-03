@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+chown -R www-data:www-data /var/www/html/data /var/www/html/logs
+
+# Hourly sheet sync, backgrounded; runs once immediately then every hour.
+(
+  while true; do
+    su -s /bin/sh www-data -c "php /var/www/html/scripts/sync_sheet.php" >> /var/www/html/logs/sync.log 2>&1 || true
+    sleep 3600
+  done
+) &
+
+exec "$@"
