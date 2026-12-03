@@ -11,7 +11,6 @@ $videos = db()->query("
     WHERE active = 1
     ORDER BY show_name, tour, date_text, master
 ")->fetchAll();
-$newCutoff = time() - 7 * 24 * 60 * 60;
 
 $shows = [];
 $masters = [];
@@ -98,7 +97,7 @@ render_head('Pick your videos');
                 <div class="video-top">
                   <span class="title">
                     <?= $heading ?>
-                    <?php if (strtotime((string) $v['first_seen_at']) >= $newCutoff): ?>
+                    <?php if (is_newly_added((string) $v['first_seen_at'])): ?>
                       <span class="badge badge-new">New in!</span>
                     <?php endif; ?>
                   </span>
