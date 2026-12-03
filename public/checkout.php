@@ -86,6 +86,10 @@ render_head('Thanks, almost done');
   </header>
 
   <p class="warning-note" id="warning-note">Please don't close or leave this page until it's finished loading. We're still recording your donation.</p>
+  <p class="warning-note warning-note-failed" id="webhook-fallback" style="display:none;">
+    Please take a screenshot of this whole page (showing your selection and total below) and send it to
+    one of the masters whose videos you ordered, so they can log your donation manually.
+  </p>
 
   <section>
     <h2>Your selection</h2>
@@ -165,6 +169,12 @@ $doneMessage = $webhookOk
     note.textContent = <?= json_encode($doneMessage) ?>;
     note.classList.add(<?= json_encode($webhookOk ? 'warning-note-done' : 'warning-note-failed') ?>);
   }
+  <?php if (!$webhookOk): ?>
+  var fallback = document.getElementById('webhook-fallback');
+  if (fallback) {
+    fallback.style.display = '';
+  }
+  <?php endif; ?>
 })();
 </script>
 <?php render_foot(); ?>
