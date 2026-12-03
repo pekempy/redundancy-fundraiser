@@ -105,6 +105,45 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 .icon-btn img { display: block; }
 .icon-btn:hover { border-color: var(--accent); }
 
+.search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  margin: 0 0 1.25rem;
+}
+.search-bar input,
+.search-bar select {
+  flex: 1 1 160px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.92rem;
+}
+.search-bar input[type="search"] { flex: 2 1 220px; }
+
+.expand-toggle {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 0 0;
+  cursor: pointer;
+}
+.expand-toggle .chevron { display: inline-block; transition: transform 0.15s ease; }
+.video-item.expanded .expand-toggle .chevron { transform: rotate(180deg); }
+.video-details { display: none; margin-top: 0.4rem; }
+.video-item.expanded .video-details { display: block; }
+
 .floating-bar {
   position: fixed;
   left: 0; right: 0; bottom: 0;

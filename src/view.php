@@ -24,3 +24,20 @@ function render_foot(): void
 {
     echo '</body></html>';
 }
+
+/** Extracts performer names from a "Name (Role), Name2 (Role2)" cast list, roles dropped. */
+function extract_performers(?string $castList): array
+{
+    if (!$castList) {
+        return [];
+    }
+    preg_match_all('/([^,()]+)\(/', $castList, $matches);
+    $names = [];
+    foreach ($matches[1] as $name) {
+        $name = trim(rtrim(trim($name), '* '));
+        if ($name !== '') {
+            $names[] = $name;
+        }
+    }
+    return array_values(array_unique($names));
+}

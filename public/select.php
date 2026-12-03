@@ -9,9 +9,26 @@ $videos = db()->query("
            nft_status, cast_list, notes, screenshots_url, encora_url
     FROM videos
     WHERE active = 1
-    ORDER BY master, date_text
+    ORDER BY show_name, tour, date_text, master
 ")->fetchAll();
 $newCutoff = time() - 7 * 24 * 60 * 60;
+
+$shows = [];
+$masters = [];
+$performers = [];
+foreach ($videos as $v) {
+    $shows[$v['show_name']] = true;
+    $masters[$v['master']] = true;
+    foreach (extract_performers($v['cast_list']) as $performer) {
+        $performers[$performer] = true;
+    }
+}
+$shows = array_keys($shows);
+$masters = array_keys($masters);
+$performers = array_keys($performers);
+sort($shows, SORT_NATURAL | SORT_FLAG_CASE);
+sort($masters, SORT_NATURAL | SORT_FLAG_CASE);
+sort($performers, SORT_NATURAL | SORT_FLAG_CASE);
 
 render_head('Pick your videos');
 ?>
@@ -26,6 +43,28 @@ render_head('Pick your videos');
       <p>The video list isn't loaded yet. Check back shortly.</p>
     </section>
   <?php else: ?>
+    <div class="search-bar">
+      <input type="search" id="search-text" placeholder="Search shows, tours, cast, notes..." autocomplete="off">
+      <select id="filter-show">
+        <option value="">All shows</option>
+        <?php foreach ($shows as $show): ?>
+          <option value="<?= e($show) ?>"><?= e($show) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <select id="filter-master">
+        <option value="">All masters</option>
+        <?php foreach ($masters as $master): ?>
+          <option value="<?= e($master) ?>"><?= e($master) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <select id="filter-performer">
+        <option value="">All performers</option>
+        <?php foreach ($performers as $performer): ?>
+          <option value="<?= e($performer) ?>"><?= e($performer) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+
     <form method="post" action="checkout.php" id="pick-form">
       <section>
         <h2>Available recordings</h2>
@@ -39,8 +78,18 @@ render_head('Pick your videos');
             ]));
             $nftStatus = trim((string) $v['nft_status']);
             $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
+            $videoPerformers = extract_performers($v['cast_list']);
+            $searchable = strtolower(implode(' ', array_filter([
+                $v['show_name'], $v['tour'], $v['date_text'], $v['master'],
+                $nftStatus, $v['cast_list'], $v['notes'],
+            ])));
+            $hasDetails = $v['cast_list'] || $v['notes'] || $v['screenshots_url'] || $v['encora_url'];
           ?>
-            <label class="video-item">
+            <label class="video-item"
+              data-search="<?= e($searchable) ?>"
+              data-show="<?= e($v['show_name']) ?>"
+              data-master="<?= e($v['master']) ?>"
+              data-performers="<?= e(strtolower(implode('|', $videoPerformers))) ?>">
               <input type="checkbox" name="videos[]" value="<?= e($v['id']) ?>" data-price="<?= (int) $v['price_cents'] ?>">
               <div class="video-body">
                 <div class="video-top">
@@ -55,27 +104,34 @@ render_head('Pick your videos');
                 <?php if ($hasNftStatus): ?>
                   <div class="nft-status"><?= e($nftStatus) ?></div>
                 <?php endif; ?>
-                <?php if ($v['cast_list']): ?>
-                  <div class="cast"><?= e($v['cast_list']) ?></div>
-                <?php endif; ?>
-                <?php if ($v['notes']): ?>
-                  <div class="notes"><?= e($v['notes']) ?></div>
-                <?php endif; ?>
-                <?php if ($v['screenshots_url'] || $v['encora_url']): ?>
-                  <div class="video-links">
-                    <?php if ($v['screenshots_url']): ?>
-                      <a class="btn-small" href="<?= e($v['screenshots_url']) ?>" target="_blank" rel="noopener">Screenshots</a>
+
+                <?php if ($hasDetails): ?>
+                  <button type="button" class="expand-toggle">Show details <span class="chevron">&#9662;</span></button>
+                  <div class="video-details">
+                    <?php if ($v['cast_list']): ?>
+                      <div class="cast"><strong>Cast:</strong> <?= e($v['cast_list']) ?></div>
                     <?php endif; ?>
-                    <?php if ($v['encora_url']): ?>
-                      <a class="icon-btn" href="<?= e($v['encora_url']) ?>" target="_blank" rel="noopener" title="View on Encora">
-                        <img src="https://encora.it/images/favicon.png" alt="Encora" width="16" height="16">
-                      </a>
+                    <?php if ($v['notes']): ?>
+                      <div class="notes"><strong>Notes:</strong> <?= e($v['notes']) ?></div>
+                    <?php endif; ?>
+                    <?php if ($v['screenshots_url'] || $v['encora_url']): ?>
+                      <div class="video-links">
+                        <?php if ($v['screenshots_url']): ?>
+                          <a class="btn-small" href="<?= e($v['screenshots_url']) ?>" target="_blank" rel="noopener">Screenshots</a>
+                        <?php endif; ?>
+                        <?php if ($v['encora_url']): ?>
+                          <a class="icon-btn" href="<?= e($v['encora_url']) ?>" target="_blank" rel="noopener" title="View on Encora">
+                            <img src="https://encora.it/images/favicon.png" alt="Encora" width="16" height="16">
+                          </a>
+                        <?php endif; ?>
+                      </div>
                     <?php endif; ?>
                   </div>
                 <?php endif; ?>
               </div>
             </label>
           <?php endforeach; ?>
+          <p id="no-results" class="muted" style="display:none;">No videos match your search.</p>
         </div>
       </section>
 
@@ -102,21 +158,79 @@ render_head('Pick your videos');
 (function () {
   const form = document.getElementById('pick-form');
   if (!form) return;
+
+  const items = Array.from(document.querySelectorAll('.video-item'));
   const checkboxes = Array.from(form.querySelectorAll('input[type="checkbox"]'));
   const countEl = document.getElementById('count');
   const totalEl = document.getElementById('total');
   const submitBtn = document.getElementById('submit-btn');
+  const noResults = document.getElementById('no-results');
 
-  function update() {
+  function updateSummary() {
     const selected = checkboxes.filter(cb => cb.checked);
     const totalCents = selected.reduce((sum, cb) => sum + parseInt(cb.dataset.price, 10), 0);
     countEl.textContent = selected.length;
     totalEl.textContent = '$' + (totalCents / 100).toFixed(2);
     submitBtn.disabled = selected.length === 0;
   }
+  checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));
+  updateSummary();
 
-  checkboxes.forEach(cb => cb.addEventListener('change', update));
-  update();
+  // Collapsible card details.
+  document.querySelectorAll('.expand-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.video-item');
+      const expanded = item.classList.toggle('expanded');
+      item.dataset.manualExpanded = expanded ? '1' : '0';
+      btn.firstChild.textContent = expanded ? 'Hide details ' : 'Show details ';
+    });
+  });
+
+  // Search + dropdown filters.
+  const searchText = document.getElementById('search-text');
+  const filterShow = document.getElementById('filter-show');
+  const filterMaster = document.getElementById('filter-master');
+  const filterPerformer = document.getElementById('filter-performer');
+
+  function applyFilters() {
+    const q = searchText.value.trim().toLowerCase();
+    const show = filterShow.value.toLowerCase();
+    const master = filterMaster.value.toLowerCase();
+    const performer = filterPerformer.value.toLowerCase();
+    const active = q !== '' || show !== '' || master !== '' || performer !== '';
+
+    let anyVisible = false;
+
+    items.forEach(item => {
+      const matchesText = q === '' || (item.dataset.search || '').includes(q);
+      const matchesShow = show === '' || (item.dataset.show || '').toLowerCase() === show;
+      const matchesMaster = master === '' || (item.dataset.master || '').toLowerCase() === master;
+      const itemPerformers = (item.dataset.performers || '').split('|');
+      const matchesPerformer = performer === '' || itemPerformers.includes(performer);
+      const matches = matchesText && matchesShow && matchesMaster && matchesPerformer;
+
+      item.style.display = matches ? '' : 'none';
+      if (matches) anyVisible = true;
+
+      const toggle = item.querySelector('.expand-toggle');
+      if (matches && active) {
+        item.classList.add('expanded');
+      } else {
+        item.classList.toggle('expanded', item.dataset.manualExpanded === '1');
+      }
+      if (toggle) {
+        const expanded = item.classList.contains('expanded');
+        toggle.firstChild.textContent = expanded ? 'Hide details ' : 'Show details ';
+      }
+    });
+
+    noResults.style.display = anyVisible ? 'none' : '';
+  }
+
+  [searchText, filterShow, filterMaster, filterPerformer].forEach(el => {
+    el.addEventListener('input', applyFilters);
+    el.addEventListener('change', applyFilters);
+  });
 })();
 </script>
 <?php render_foot(); ?>
