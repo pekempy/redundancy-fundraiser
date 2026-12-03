@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/view.php';
+require_once __DIR__ . '/../src/webhook.php';
 
 require_admin();
 
@@ -20,16 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_id'])) {
         $row->execute(['id' => $id]);
         $submission = $row->fetch();
         if ($submission) {
-            $ch = curl_init($webhookUrl);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => json_encode(['event' => 'submission.confirmed'] + $submission),
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_TIMEOUT => 5,
-                CURLOPT_RETURNTRANSFER => true,
-            ]);
-            curl_exec($ch);
-            curl_close($ch);
+            send_webhook($webhookUrl, ['event' => 'submission.confirmed'] + $submission);
         }
     }
 

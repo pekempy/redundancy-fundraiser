@@ -5,6 +5,7 @@ require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/pricing.php';
+require_once __DIR__ . '/../src/webhook.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: select.php');
@@ -71,37 +72,10 @@ foreach ($matched as $v) {
 }
 $pdo->commit();
 
-$webhookUrl = env('WEBHOOK_URL', '');
-if ($webhookUrl) {
-    send_webhook($webhookUrl, [
-        'event' => 'submission.created',
-        'submission_id' => $submissionId,
-        'email' => $email,
-        'subtotal_cents' => $pricing['subtotal_cents'],
-        'discount_cents' => $pricing['discount_cents'],
-        'total_cents' => $totalCents,
-        'items' => $matched,
-    ]);
-}
-
 $paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
 $amount = number_format($totalCents / 100, 2, '.', '');
 $paypalUrl = "https://paypal.me/{$paypalHandle}/{$amount}";
 $paypalAlreadyOpened = ($_POST['paypal_opened'] ?? '') === '1';
-
-function send_webhook(string $url, array $payload): void
-{
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_TIMEOUT => 5,
-        CURLOPT_RETURNTRANSFER => true,
-    ]);
-    curl_exec($ch);
-    curl_close($ch);
-}
 
 render_head('Thanks, almost done');
 ?>
@@ -111,7 +85,7 @@ render_head('Thanks, almost done');
     <p class="brand">We've opened PayPal in a new tab for you.</p>
   </header>
 
-  <p class="warning-note">Please don't close or leave this page until it's finished loading &mdash; we're still recording your donation.</p>
+  <p class="warning-note" id="warning-note">Please don't close or leave this page until it's finished loading &mdash; we're still recording your donation.</p>
 
   <section>
     <h2>Your selection</h2>
@@ -155,4 +129,40 @@ render_head('Thanks, almost done');
 window.open(<?= json_encode($paypalUrl) ?>, '_blank', 'noopener');
 </script>
 <?php endif; ?>
+<?php
+// Everything above is now flushed to the browser; the user sees the full
+// page immediately. Only now do we make the slow call (webhook cold starts
+// can take several seconds), updating the warning note once it's done.
+while (ob_get_level() > 0) {
+    ob_end_flush();
+}
+flush();
+
+$webhookUrl = env('WEBHOOK_URL', '');
+$webhookOk = true;
+if ($webhookUrl) {
+    $webhookOk = send_webhook($webhookUrl, [
+        'event' => 'submission.created',
+        'submission_id' => $submissionId,
+        'email' => $email,
+        'subtotal_cents' => $pricing['subtotal_cents'],
+        'discount_cents' => $pricing['discount_cents'],
+        'total_cents' => $totalCents,
+        'items' => $matched,
+    ]);
+}
+
+$doneMessage = $webhookOk
+    ? "All done \u2014 you're safe to leave this page now."
+    : "Your donation is recorded; we just couldn't confirm it hit our tracking sheet. Don't worry, nothing's lost.";
+?>
+<script>
+(function () {
+  var note = document.getElementById('warning-note');
+  if (note) {
+    note.textContent = <?= json_encode($doneMessage) ?>;
+    note.classList.add(<?= json_encode($webhookOk ? 'warning-note-done' : 'warning-note-failed') ?>);
+  }
+})();
+</script>
 <?php render_foot(); ?>
