@@ -149,7 +149,11 @@ render_head('Pick your videos');
       </section>
 
       <div class="floating-bar">
-        <span class="summary"><strong id="count">0</strong> selected &middot; suggested total <strong id="total">$0.00</strong></span>
+        <span class="summary">
+          <strong id="count">0</strong> selected
+          <span id="discount-note"></span>
+          &middot; suggested total <strong id="total">$0.00</strong>
+        </span>
         <button type="submit" class="btn btn-primary" id="submit-btn" disabled>Donate via PayPal</button>
       </div>
     </form>
@@ -165,14 +169,28 @@ render_head('Pick your videos');
   const checkboxes = Array.from(form.querySelectorAll('input[type="checkbox"]'));
   const countEl = document.getElementById('count');
   const totalEl = document.getElementById('total');
+  const discountNoteEl = document.getElementById('discount-note');
   const submitBtn = document.getElementById('submit-btn');
   const noResults = document.getElementById('no-results');
 
+  function bulkDiscountRate(count) {
+    if (count >= 10) return 0.20;
+    if (count >= 5) return 0.10;
+    return 0;
+  }
+
   function updateSummary() {
     const selected = checkboxes.filter(cb => cb.checked);
-    const totalCents = selected.reduce((sum, cb) => sum + parseInt(cb.dataset.price, 10), 0);
+    const subtotalCents = selected.reduce((sum, cb) => sum + parseInt(cb.dataset.price, 10), 0);
+    const rate = bulkDiscountRate(selected.length);
+    const discountCents = Math.round(subtotalCents * rate);
+    const totalCents = subtotalCents - discountCents;
+
     countEl.textContent = selected.length;
     totalEl.textContent = '$' + (totalCents / 100).toFixed(2);
+    discountNoteEl.textContent = discountCents > 0
+      ? '(' + Math.round(rate * 100) + '% bulk discount, -$' + (discountCents / 100).toFixed(2) + ')'
+      : '';
     submitBtn.disabled = selected.length === 0;
   }
   checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/pricing.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: select.php');
@@ -34,13 +35,19 @@ if (!$matched) {
     exit;
 }
 
-$totalCents = array_sum(array_column($matched, 'price_cents'));
+$pricing = apply_bulk_discount(count($matched), array_sum(array_column($matched, 'price_cents')));
+$totalCents = $pricing['total_cents'];
 
 $pdo = db();
 $pdo->beginTransaction();
-$pdo->prepare('INSERT INTO submissions (email, total_cents, status, ip, created_at) VALUES (:email, :total, :status, :ip, :created)')
+$pdo->prepare('
+    INSERT INTO submissions (email, subtotal_cents, discount_cents, total_cents, status, ip, created_at)
+    VALUES (:email, :subtotal, :discount, :total, :status, :ip, :created)
+')
     ->execute([
         'email' => $email,
+        'subtotal' => $pricing['subtotal_cents'],
+        'discount' => $pricing['discount_cents'],
         'total' => $totalCents,
         'status' => 'pending',
         'ip' => client_ip(),
@@ -70,6 +77,8 @@ if ($webhookUrl) {
         'event' => 'submission.created',
         'submission_id' => $submissionId,
         'email' => $email,
+        'subtotal_cents' => $pricing['subtotal_cents'],
+        'discount_cents' => $pricing['discount_cents'],
         'total_cents' => $totalCents,
         'items' => $matched,
     ]);
@@ -115,7 +124,15 @@ render_head('Thanks, almost done');
         <?php endforeach; ?>
       </tbody>
     </table></div>
-    <p style="margin-top:1rem;"><strong>Total suggested donation: <?= money($totalCents) ?></strong></p>
+    <?php if ($pricing['discount_cents'] > 0): ?>
+      <p style="margin-top:1rem;">
+        Subtotal: <?= money($pricing['subtotal_cents']) ?><br>
+        Bulk discount (<?= (int) round($pricing['rate'] * 100) ?>% off, <?= count($matched) ?> videos): &minus;<?= money($pricing['discount_cents']) ?><br>
+        <strong>Total suggested donation: <?= money($totalCents) ?></strong>
+      </p>
+    <?php else: ?>
+      <p style="margin-top:1rem;"><strong>Total suggested donation: <?= money($totalCents) ?></strong></p>
+    <?php endif; ?>
   </section>
 
   <section>

@@ -27,6 +27,7 @@ function db(): PDO
     $schemaPath = root_path('schema.sql');
     $pdo->exec((string) file_get_contents($schemaPath));
     migrate_videos_table($pdo);
+    migrate_submissions_table($pdo);
 
     return $pdo;
 }
@@ -43,5 +44,18 @@ function migrate_videos_table(PDO $pdo): void
     }
     if (!in_array('cast_list', $columns, true)) {
         $pdo->exec('ALTER TABLE videos ADD COLUMN cast_list TEXT');
+    }
+}
+
+function migrate_submissions_table(PDO $pdo): void
+{
+    $columns = array_column($pdo->query('PRAGMA table_info(submissions)')->fetchAll(), 'name');
+    if (!in_array('subtotal_cents', $columns, true)) {
+        // Backfill: no discount existed before this column, so subtotal equals the recorded total.
+        $pdo->exec('ALTER TABLE submissions ADD COLUMN subtotal_cents INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec('UPDATE submissions SET subtotal_cents = total_cents WHERE subtotal_cents = 0');
+    }
+    if (!in_array('discount_cents', $columns, true)) {
+        $pdo->exec('ALTER TABLE submissions ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0');
     }
 }

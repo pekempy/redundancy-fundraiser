@@ -72,7 +72,12 @@ render_head('Admin');
                   <div class="meta"><?= e($item['show_name']) ?> <?= e($item['tour']) ?></div>
                 <?php endforeach; ?>
               </td>
-              <td><?= money((int) $s['total_cents']) ?></td>
+              <td>
+                <?= money((int) $s['total_cents']) ?>
+                <?php if ((int) $s['discount_cents'] > 0): ?>
+                  <div class="meta"><?= money((int) $s['subtotal_cents']) ?> &minus; <?= money((int) $s['discount_cents']) ?> discount</div>
+                <?php endif; ?>
+              </td>
               <td>
                 <span class="badge badge-<?= e($s['status']) ?>"><?= e($s['status']) ?></span>
               </td>

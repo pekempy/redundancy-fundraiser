@@ -205,6 +205,7 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 }
 .floating-bar .summary { font-size: 1rem; }
 .floating-bar .summary strong { color: var(--accent); }
+#discount-note { color: var(--success); font-weight: 600; }
 
 .field { margin-bottom: 1rem; }
 .field label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
