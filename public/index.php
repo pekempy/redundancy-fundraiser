@@ -169,8 +169,8 @@ if ($lastUpdatedRaw) {
       <li>No trading before the NFT date listed for a recording.</li>
       <li>Never post any part of these videos online. That includes X, TikTok, Tumblr, YouTube (even unlisted), and any other public site.</li>
       <li>Don't share these with anyone else.</li>
-      <li>Grab 5 or more videos in one order and get 10% off. Grab 10 or more and it's 20% off, all per transaction.</li>
     </ul>
+    <p class="muted">Buying in bulk? 5+ videos in one order gets 10% off, 10+ gets 20% off, per transaction.</p>
     <p>
       If any of these recordings results in a leak, we'll have a record of everyone
       who's purchased them, and repercussions may be applied.
