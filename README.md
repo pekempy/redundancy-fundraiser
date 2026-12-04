@@ -19,7 +19,7 @@ Target host: `fundraiser.prelude.chat`.
 CSV export hourly (runs inside the container entrypoint). Column order in
 the sheet can change; columns are matched by header name (`Master`/`Show`/`Tour`/
 `Date`/`NFT Status`/`Cast`/`Notes`/`Language`/`Price`/`Screenshots`/`Encora`).
-   Non-English recordings show their language in the picker details, and the picker can be filtered by language.
+   Non-English recordings show their language in details and matching flags on cards; the list can be filtered by language.
    `Price` blank defaults to `DEFAULT_PRICE_CENTS`. New rows get a
    `first_seen_at` timestamp; the picker shows a "New in!" badge for 7 days.
 

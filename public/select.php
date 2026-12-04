@@ -18,6 +18,14 @@ $shows = [];
 $masters = [];
 $performers = [];
 $languageOptions = [];
+$languageFlagMap = [
+    'american sign language' => '🇺🇸',
+    'dutch' => '🇳🇱',
+    'german' => '🇩🇪',
+    'portuguese (br)' => '🇧🇷',
+    'spanish' => '🇪🇸',
+    'spanish (latin)' => '🇲🇽',
+];
 foreach ($videos as $v) {
     $shows[$v['show_name']] = true;
     $masters[$v['master']] = true;
@@ -103,6 +111,16 @@ render_head('Pick your videos');
             $hasLanguage = $language !== '' && !in_array(strtolower($language), ['english', 'eng', 'en'], true);
             $videoLanguages = array_values(array_filter(array_map('trim', explode(',', (string) $v['language']))));
             $languageTokens = '|' . implode('|', array_map('strtolower', $videoLanguages)) . '|';
+            $languageFlags = [];
+            foreach ($videoLanguages as $videoLanguage) {
+                $languageKey = strtolower($videoLanguage);
+                if (isset($languageFlagMap[$languageKey])) {
+                    $languageFlags[$languageKey] = [
+                        'name' => $videoLanguage,
+                        'emoji' => $languageFlagMap[$languageKey],
+                    ];
+                }
+            }
             $videoPerformers = extract_performers($v['cast_list']);
             $searchable = strtolower(implode(' ', array_filter([
                 $v['show_name'], $v['tour'], $v['date_text'], $v['master'],
@@ -155,6 +173,13 @@ render_head('Pick your videos');
                         <?php endif; ?>
                       </div>
                     <?php endif; ?>
+                  </div>
+                <?php endif; ?>
+                <?php if ($languageFlags): ?>
+                  <div class="language-flags" role="group" aria-label="Recording language flags">
+                    <?php foreach ($languageFlags as $languageFlag): ?>
+                      <span class="language-flag" role="img" aria-label="<?= e($languageFlag['name']) ?>" title="<?= e($languageFlag['name']) ?>"><?= e($languageFlag['emoji']) ?></span>
+                    <?php endforeach; ?>
                   </div>
                 <?php endif; ?>
               </div>

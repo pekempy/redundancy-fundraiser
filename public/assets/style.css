@@ -87,6 +87,13 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 .video-item .cast .performer.performer-match { color: var(--performer); font-weight: 600; }
 .video-item .notes { color: var(--muted); font-size: 0.85rem; margin-top: 0.3rem; }
 .video-item .language { color: var(--muted); font-size: 0.85rem; margin-top: 0.3rem; }
+.video-item .language-flags {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.video-item .language-flag { font-size: 1.25rem; line-height: 1; }
 .video-links { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
 .btn-small {
   display: inline-block;
