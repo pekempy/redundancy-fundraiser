@@ -16,4 +16,13 @@ export APACHE_LOG_DIR=/var/www/html/logs
   done
 ) &
 
+# Drains webhook_queue every 15s; one process at a time naturally serializes
+# against Apps Script's own LockService.
+(
+  while true; do
+    su -s /bin/sh www-data -c "php /var/www/html/scripts/process_webhook_queue.php" >> /var/www/html/logs/webhook_worker.log 2>&1 || true
+    sleep 15
+  done
+) &
+
 exec "$@"

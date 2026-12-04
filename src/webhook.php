@@ -4,6 +4,23 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 
 /**
+ * Queues a webhook event instead of calling it inline. scripts/process_webhook_queue.php
+ * sends them one at a time in the background, so checkout/admin requests never
+ * block on Apps Script's cold starts or LockService contention.
+ */
+function enqueue_webhook(PDO $pdo, string $event, array $payload): void
+{
+    $pdo->prepare('
+        INSERT INTO webhook_queue (event, payload, created_at)
+        VALUES (:event, :payload, :created)
+    ')->execute([
+        'event' => $event,
+        'payload' => json_encode(['event' => $event] + $payload),
+        'created' => gmdate('Y-m-d H:i:s'),
+    ]);
+}
+
+/**
  * POSTs a JSON payload to a webhook URL (e.g. a Google Apps Script Web App).
  * Apps Script responds with a 302 to a googleusercontent.com content URL, so
  * redirects must be followed to see the real result. The timeout is very

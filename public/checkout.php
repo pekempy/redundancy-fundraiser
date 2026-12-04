@@ -76,6 +76,14 @@ for ($attempt = 1; $attempt <= 3 && $submissionId === null; $attempt++) {
                 'price' => $v['price_cents'],
             ]);
         }
+        enqueue_webhook($pdo, 'submission.created', [
+            'submission_id' => $submissionId,
+            'email' => $email,
+            'subtotal_cents' => $pricing['subtotal_cents'],
+            'discount_cents' => $pricing['discount_cents'],
+            'total_cents' => $totalCents,
+            'items' => $matched,
+        ]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -110,11 +118,7 @@ render_head('Thanks, almost done');
     <p class="brand">We've opened PayPal in a new tab for you.</p>
   </header>
 
-  <p class="warning-note" id="warning-note">Please don't close or leave this page until it's finished loading. We're still recording your donation.</p>
-  <p class="warning-note warning-note-failed" id="webhook-fallback" style="display:none;">
-    Please take a screenshot of this whole page (showing your selection and total below) and send it to
-    one of the masters whose videos you ordered, so they can log your donation manually.
-  </p>
+  <p class="warning-note warning-note-done">Your donation is recorded, you're safe to leave this page now.</p>
 
   <section>
     <h2>Your selection</h2>
@@ -160,46 +164,4 @@ render_head('Thanks, almost done');
 window.open(<?= json_encode($paypalUrl) ?>, '_blank', 'noopener');
 </script>
 <?php endif; ?>
-<?php
-// Everything above is now flushed to the browser; the user sees the full
-// page immediately. Only now do we make the slow call (webhook cold starts
-// can take several seconds), updating the warning note once it's done.
-while (ob_get_level() > 0) {
-    ob_end_flush();
-}
-flush();
-
-$webhookUrl = env('WEBHOOK_URL', '');
-$webhookOk = true;
-if ($webhookUrl) {
-    $webhookOk = send_webhook($webhookUrl, [
-        'event' => 'submission.created',
-        'submission_id' => $submissionId,
-        'email' => $email,
-        'subtotal_cents' => $pricing['subtotal_cents'],
-        'discount_cents' => $pricing['discount_cents'],
-        'total_cents' => $totalCents,
-        'items' => $matched,
-    ]);
-}
-
-$doneMessage = $webhookOk
-    ? "All done, you're safe to leave this page now."
-    : "Your donation is recorded; we just couldn't confirm it hit our tracking sheet. Don't worry, nothing's lost.";
-?>
-<script>
-(function () {
-  var note = document.getElementById('warning-note');
-  if (note) {
-    note.textContent = <?= json_encode($doneMessage) ?>;
-    note.classList.add(<?= json_encode($webhookOk ? 'warning-note-done' : 'warning-note-failed') ?>);
-  }
-  <?php if (!$webhookOk): ?>
-  var fallback = document.getElementById('webhook-fallback');
-  if (fallback) {
-    fallback.style.display = '';
-  }
-  <?php endif; ?>
-})();
-</script>
 <?php render_foot(); ?>

@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_id'])) {
         $row->execute(['id' => $id]);
         $submission = $row->fetch();
         if ($submission) {
-            send_webhook($webhookUrl, ['event' => 'submission.confirmed'] + $submission);
+            enqueue_webhook($pdo, 'submission.confirmed', $submission);
         }
     }
 
