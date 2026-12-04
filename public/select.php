@@ -194,10 +194,10 @@ render_head('Pick your videos');
       <section>
         <h2>Your details</h2>
         <div class="field">
-          <label for="email">Email address</label>
-          <input type="email" id="email" name="email" required placeholder="you@example.com">
-          <p class="muted" style="margin-top:0.4rem; font-size:0.85rem;">
-            We'll use this to send your video links once your donation is confirmed.
+          <label for="email">PayPal email address</label>
+          <input type="email" id="email" name="email" required placeholder="you@example.com" aria-describedby="email-hint">
+          <p id="email-hint" class="muted" style="margin-top:0.4rem; font-size:0.85rem;">
+            Use this email so we can match your PayPal payment and send your video links after confirmation.
           </p>
         </div>
         <div class="field agreement-field">
