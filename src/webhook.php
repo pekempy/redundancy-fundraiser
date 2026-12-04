@@ -34,6 +34,13 @@ function send_webhook(string $url, array $payload): bool
     curl_close($ch);
 
     $ok = $response !== false && $error === '' && $httpCode >= 200 && $httpCode < 300;
+    if ($ok) {
+        $decoded = json_decode((string) $response, true);
+        if (is_array($decoded) && array_key_exists('ok', $decoded) && $decoded['ok'] === false) {
+            $ok = false;
+            $error = 'remote reported failure: ' . (string) ($decoded['error'] ?? 'unknown');
+        }
+    }
 
     if (!$ok) {
         log_webhook_failure($url, $payload, $error, $httpCode, is_string($response) ? $response : '');
