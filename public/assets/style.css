@@ -54,6 +54,7 @@ p.muted { color: var(--muted); }
 .btn-secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
 .btn:hover { filter: brightness(1.1); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.floating-bar .btn[hidden] { display: none; }
 details {
   background: var(--surface);
   border: 1px solid var(--border);

@@ -212,7 +212,7 @@ render_head('Pick your videos');
           <span id="discount-note"></span>
           &middot; suggested total <strong id="total">$0.00</strong>
         </span>
-        <button type="submit" class="btn btn-primary" id="submit-btn" disabled>Donate via PayPal</button>
+        <button type="submit" class="btn btn-primary" id="submit-btn" hidden disabled>Donate via PayPal</button>
       </div>
     </form>
   <?php endif; ?>
@@ -229,6 +229,7 @@ render_head('Pick your videos');
   const totalEl = document.getElementById('total');
   const discountNoteEl = document.getElementById('discount-note');
   const submitBtn = document.getElementById('submit-btn');
+  const agreementCheckbox = form.querySelector('#recording-rules');
   const noResults = document.getElementById('no-results');
   const paypalOpenedFlag = document.getElementById('paypal-opened-flag');
   const paypalHandle = form.dataset.paypalHandle;
@@ -258,9 +259,11 @@ render_head('Pick your videos');
     discountNoteEl.textContent = discountCents > 0
       ? '(' + Math.round(rate * 100) + '% bulk discount, -$' + (discountCents / 100).toFixed(2) + ')'
       : '';
+    submitBtn.hidden = !agreementCheckbox.checked;
     submitBtn.disabled = selected.length === 0;
   }
   checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));
+  agreementCheckbox.addEventListener('change', updateSummary);
   updateSummary();
 
   // Open PayPal the instant the user submits, in the same click gesture,
