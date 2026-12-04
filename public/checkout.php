@@ -14,10 +14,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $email = filter_var(trim((string) ($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
 $videoIds = array_values(array_unique(array_filter((array) ($_POST['videos'] ?? []), 'is_string')));
+$agreementAccepted = ($_POST['agree_to_rules'] ?? '') === '1';
 
-if ($email === false || !$videoIds) {
+if ($email === false || !$videoIds || !$agreementAccepted) {
     render_head('Something went wrong');
-    echo '<main><section><h1>Hold on</h1><p>Pick at least one video and enter a valid email address.</p>';
+    echo '<main><section><h1>Hold on</h1><p>Choose at least one video, enter a valid email address, and accept the recording rules.</p>';
     echo '<p><a class="btn btn-secondary" href="select.php">Back to the video list</a></p></section></main>';
     render_foot();
     exit;

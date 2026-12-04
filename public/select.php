@@ -198,6 +198,12 @@ render_head('Pick your videos');
             We'll use this to send your video links once your donation is confirmed.
           </p>
         </div>
+        <div class="field agreement-field">
+          <label class="agreement-label" for="recording-rules">
+            <input type="checkbox" id="recording-rules" name="agree_to_rules" value="1" required>
+            <span>I agree to follow all applicable rules and restrictions, and I will not share any recording where sharing is restricted.</span>
+          </label>
+        </div>
       </section>
 
       <div class="floating-bar">
@@ -218,7 +224,7 @@ render_head('Pick your videos');
   if (!form) return;
 
   const items = Array.from(document.querySelectorAll('.video-item'));
-  const checkboxes = Array.from(form.querySelectorAll('input[type="checkbox"]'));
+  const checkboxes = Array.from(form.querySelectorAll('input[name="videos[]"]'));
   const countEl = document.getElementById('count');
   const totalEl = document.getElementById('total');
   const discountNoteEl = document.getElementById('discount-note');

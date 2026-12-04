@@ -245,6 +245,23 @@ footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top
 
 .field { margin-bottom: 1rem; }
 .field label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+
+.field .agreement-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0;
+  font-weight: 400;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.field .agreement-label input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--accent);
+}
 .field input[type="email"], .field input[type="text"], .field input[type="password"] {
   width: 100%;
   padding: 0.7rem 0.85rem;

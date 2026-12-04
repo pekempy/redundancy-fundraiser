@@ -62,7 +62,7 @@ function render_cast(?string $castList): string
  * happens to fall inside the decay window below (e.g. from earlier test syncs).
  */
 const NEW_BADGE_BASELINE = '2026-12-03 21:24:19';
-const NEW_BADGE_DECAY_DAYS = 3;
+const NEW_BADGE_DECAY_DAYS = 2;
 
 /** True only for videos first synced after the baseline, within the decay window. */
 function is_newly_added(string $firstSeenAt): bool

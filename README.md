@@ -21,7 +21,7 @@ the sheet can change; columns are matched by header name (`Master`/`Show`/`Tour`
 `Date`/`NFT Status`/`Cast`/`Notes`/`Language`/`Price`/`Screenshots`/`Encora`).
    Non-English recordings show their language in details and matching flags on cards; the list can be filtered by language.
    `Price` blank defaults to `DEFAULT_PRICE_CENTS`. New rows get a
-   `first_seen_at` timestamp; the picker shows a "New in!" badge for 7 days.
+   `first_seen_at` timestamp; the picker shows a "New in!" badge for 48 hours.
 
 Admin login has a basic fail2ban: 5 wrong attempts silently locks that IP for
 3 hours. The login error message never changes, so a locked-out visitor can't
