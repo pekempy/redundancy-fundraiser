@@ -42,3 +42,23 @@ function env(string $key, ?string $default = null): ?string
     $value = getenv($key);
     return $value === false ? $default : $value;
 }
+
+/** Logs to logs/app_errors.log (in the persisted logs volume), surviving container recreation. */
+function log_app_error(string $context, Throwable $e): void
+{
+    $logPath = root_path('logs/app_errors.log');
+    $dir = dirname($logPath);
+    if (!is_dir($dir)) {
+        mkdir($dir, 0775, true);
+    }
+    $line = sprintf(
+        "[%s] %s: %s in %s:%d\n%s\n",
+        gmdate('Y-m-d H:i:s'),
+        $context,
+        $e->getMessage(),
+        $e->getFile(),
+        $e->getLine(),
+        $e->getTraceAsString()
+    );
+    file_put_contents($logPath, $line, FILE_APPEND);
+}

@@ -43,37 +43,59 @@ $pricing = apply_bulk_discount(count($matched), array_sum(array_column($matched,
 $totalCents = $pricing['total_cents'];
 
 $pdo = db();
-$pdo->beginTransaction();
-$pdo->prepare('
-    INSERT INTO submissions (email, subtotal_cents, discount_cents, total_cents, status, ip, created_at)
-    VALUES (:email, :subtotal, :discount, :total, :status, :ip, :created)
-')
-    ->execute([
-        'email' => $email,
-        'subtotal' => $pricing['subtotal_cents'],
-        'discount' => $pricing['discount_cents'],
-        'total' => $totalCents,
-        'status' => 'pending',
-        'ip' => client_ip(),
-        'created' => gmdate('Y-m-d H:i:s'),
-    ]);
-$submissionId = (int) $pdo->lastInsertId();
+$submissionId = null;
+for ($attempt = 1; $attempt <= 3 && $submissionId === null; $attempt++) {
+    try {
+        $pdo->beginTransaction();
+        $pdo->prepare('
+            INSERT INTO submissions (email, subtotal_cents, discount_cents, total_cents, status, ip, created_at)
+            VALUES (:email, :subtotal, :discount, :total, :status, :ip, :created)
+        ')
+            ->execute([
+                'email' => $email,
+                'subtotal' => $pricing['subtotal_cents'],
+                'discount' => $pricing['discount_cents'],
+                'total' => $totalCents,
+                'status' => 'pending',
+                'ip' => client_ip(),
+                'created' => gmdate('Y-m-d H:i:s'),
+            ]);
+        $submissionId = (int) $pdo->lastInsertId();
 
-$itemStmt = $pdo->prepare('
-    INSERT INTO submission_items (submission_id, video_id, master, show_name, tour, price_cents)
-    VALUES (:sid, :vid, :master, :show, :tour, :price)
-');
-foreach ($matched as $v) {
-    $itemStmt->execute([
-        'sid' => $submissionId,
-        'vid' => $v['id'],
-        'master' => $v['master'],
-        'show' => $v['show_name'],
-        'tour' => $v['tour'],
-        'price' => $v['price_cents'],
-    ]);
+        $itemStmt = $pdo->prepare('
+            INSERT INTO submission_items (submission_id, video_id, master, show_name, tour, price_cents)
+            VALUES (:sid, :vid, :master, :show, :tour, :price)
+        ');
+        foreach ($matched as $v) {
+            $itemStmt->execute([
+                'sid' => $submissionId,
+                'vid' => $v['id'],
+                'master' => $v['master'],
+                'show' => $v['show_name'],
+                'tour' => $v['tour'],
+                'price' => $v['price_cents'],
+            ]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $submissionId = null;
+        log_app_error("checkout insert attempt {$attempt} for {$email}", $e);
+        usleep(200000 * $attempt);
+    }
 }
-$pdo->commit();
+
+if ($submissionId === null) {
+    render_head('Something went wrong');
+    echo '<main><section><h1>Hold on</h1><p>We could not record your order due to a temporary server error. ';
+    echo 'Nothing has been charged yet &mdash; please wait a minute and try again. ';
+    echo 'If this keeps happening, email us with a screenshot of this page.</p>';
+    echo '<p><a class="btn btn-secondary" href="select.php">Back to the video list</a></p></section></main>';
+    render_foot();
+    exit;
+}
 
 $paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
 $amount = number_format($totalCents / 100, 2, '.', '');
