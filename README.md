@@ -23,6 +23,8 @@ the sheet can change; columns are matched by header name (`Master`/`Show`/`Tour`
    `Price` blank defaults to `DEFAULT_PRICE_CENTS`. New rows get a
    `first_seen_at` timestamp; the picker shows a "New in!" badge for 48 hours.
 
+The picker and checkout close at midnight on January 1, 2027 in New York City (America/New_York); the home page counts down to that cutoff.
+
 Admin login has a basic fail2ban: 5 wrong attempts silently locks that IP for
 3 hours. The login error message never changes, so a locked-out visitor can't
 tell the difference from a wrong password.

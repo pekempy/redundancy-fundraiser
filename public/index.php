@@ -2,12 +2,17 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/db.php';
+require_once __DIR__ . '/../src/view.php';
 
-$lastUpdatedRaw = db()->query('SELECT MAX(updated_at) FROM videos')->fetchColumn();
+$cutoff = fundraiser_cutoff();
+$fundraiserOpen = fundraiser_is_open();
 $lastUpdated = null;
-if ($lastUpdatedRaw) {
-    $dt = new DateTime($lastUpdatedRaw, new DateTimeZone('UTC'));
-    $lastUpdated = $dt->format('F j, Y \a\t H:i') . ' GMT';
+if ($fundraiserOpen) {
+    $lastUpdatedRaw = db()->query('SELECT MAX(updated_at) FROM videos')->fetchColumn();
+    if ($lastUpdatedRaw) {
+        $dt = new DateTime($lastUpdatedRaw, new DateTimeZone('UTC'));
+        $lastUpdated = $dt->format('F j, Y \\a\\t H:i') . ' GMT';
+    }
 }
 ?>
 <!doctype html>
@@ -71,6 +76,16 @@ if ($lastUpdatedRaw) {
     text-align: center;
     padding: 1rem;
   }
+  .countdown { text-align: center; }
+  .countdown-value {
+    color: var(--accent);
+    font-size: clamp(1.25rem, 4vw, 2rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    margin: 0.5rem 0;
+  }
+  .cta[hidden] { display: none; }
   .btn {
     display: inline-block;
     padding: 0.85rem 1.75rem;
@@ -147,7 +162,15 @@ if ($lastUpdatedRaw) {
     </p>
   </section>
 
-  <section class="cta">
+  <?php if ($fundraiserOpen): ?>
+  <section class="countdown" id="fundraiser-countdown" data-deadline="<?= $cutoff->getTimestamp() * 1000 ?>">
+    <h2>Time until New Year's Day</h2>
+    <p class="countdown-value" id="countdown-value" role="timer" aria-live="off">
+      <?= e($cutoff->format('F j, Y \\a\\t g:i A T')) ?>
+    </p>
+    <p class="muted">New York City time</p>
+  </section>
+  <section class="cta" id="fundraiser-cta">
     <h2>Want to chip in?</h2>
     <p class="muted">
       Pick which recordings you'd like, we'll work out a suggested donation based
@@ -162,6 +185,12 @@ if ($lastUpdatedRaw) {
       <?php endif; ?>
     </p>
   </section>
+  <?php else: ?>
+  <section id="fundraiser-closed">
+    <h2>Fundraiser closed</h2>
+    <p>Orders closed at midnight on January 1, 2027, New York City time.</p>
+  </section>
+  <?php endif; ?>
 
   <details>
     <summary>Terms & rules of engagement</summary>
@@ -183,5 +212,38 @@ if ($lastUpdatedRaw) {
     <p>Put together by the community, for TroubledMind. Cheers for reading this far.</p>
   </footer>
 </main>
+<script>
+(() => {
+  const timer = document.getElementById('fundraiser-countdown');
+  if (!timer) return;
+
+  const display = document.getElementById('countdown-value');
+  const pickerCta = document.getElementById('fundraiser-cta');
+  const deadline = Number(timer.dataset.deadline);
+
+  function updateCountdown() {
+    const secondsLeft = Math.ceil((deadline - Date.now()) / 1000);
+    if (secondsLeft <= 0) {
+      display.textContent = 'The fundraiser is now closed.';
+      pickerCta.hidden = true;
+      return false;
+    }
+
+    const days = Math.floor(secondsLeft / 86400);
+    const hours = Math.floor((secondsLeft % 86400) / 3600);
+    const minutes = Math.floor((secondsLeft % 3600) / 60);
+    const seconds = secondsLeft % 60;
+    display.textContent = `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s remaining`;
+    display.setAttribute('aria-label', `${days} days, ${hours} hours, ${minutes} minutes, and ${seconds} seconds remaining until New Year's Day in New York City.`);
+    return true;
+  }
+
+  if (updateCountdown()) {
+    const interval = window.setInterval(() => {
+      if (!updateCountdown()) window.clearInterval(interval);
+    }, 1000);
+  }
+})();
+</script>
 </body>
 </html>

@@ -25,6 +25,35 @@ function render_foot(): void
     echo '</body></html>';
 }
 
+function fundraiser_cutoff(): DateTimeImmutable
+{
+    static $cutoff = null;
+    if ($cutoff === null) {
+        $cutoff = new DateTimeImmutable('2027-01-01 00:00:00', new DateTimeZone('America/New_York'));
+    }
+    return $cutoff;
+}
+
+function fundraiser_is_open(?DateTimeImmutable $now = null): bool
+{
+    $now ??= new DateTimeImmutable('now', fundraiser_cutoff()->getTimezone());
+    return $now < fundraiser_cutoff();
+}
+
+function require_fundraiser_open(?DateTimeImmutable $now = null): void
+{
+    if (fundraiser_is_open($now)) {
+        return;
+    }
+
+    http_response_code(410);
+    render_head('Fundraiser closed');
+    echo '<main><section><h1>Fundraiser closed</h1><p>Orders closed at midnight on January 1, 2027, New York City time.</p>';
+    echo '<p><a class="btn btn-secondary" href="index.php">Back to home</a></p></section></main>';
+    render_foot();
+    exit;
+}
+
 /** Extracts performer names from a "Name (Role), Name2 (Role2)" cast list, roles dropped. */
 function extract_performers(?string $castList): array
 {

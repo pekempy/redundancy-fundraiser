@@ -7,6 +7,8 @@ require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/pricing.php';
 require_once __DIR__ . '/../src/webhook.php';
 
+require_fundraiser_open();
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: select.php');
     exit;

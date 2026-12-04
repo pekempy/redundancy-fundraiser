@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 
+require_fundraiser_open();
+
 $paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
 
 $videos = db()->query("
