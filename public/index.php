@@ -7,8 +7,13 @@ require_once __DIR__ . '/../src/view.php';
 $cutoff = fundraiser_cutoff();
 $fundraiserOpen = fundraiser_is_open();
 $lastUpdated = null;
+$availableVideoCount = 0;
 if ($fundraiserOpen) {
-    $lastUpdatedRaw = db()->query('SELECT MAX(updated_at) FROM videos')->fetchColumn();
+    $homeStats = db()->query(
+        'SELECT (SELECT COUNT(*) FROM videos WHERE active = 1) AS available_count, MAX(updated_at) AS last_updated FROM videos'
+    )->fetch();
+    $availableVideoCount = (int) $homeStats['available_count'];
+    $lastUpdatedRaw = $homeStats['last_updated'];
     if ($lastUpdatedRaw) {
         $dt = new DateTime($lastUpdatedRaw, new DateTimeZone('UTC'));
         $lastUpdated = $dt->format('F j, Y \\a\\t H:i') . ' GMT';
@@ -172,6 +177,7 @@ if ($fundraiserOpen) {
   </section>
   <section class="cta" id="fundraiser-cta">
     <h2>Want to chip in?</h2>
+    <p><strong><?= number_format($availableVideoCount) ?> video<?= $availableVideoCount === 1 ? '' : 's' ?> available to choose from.</strong></p>
     <p class="muted">
       Pick which recordings you'd like, we'll work out a suggested donation based
       on what you choose, then you donate the total through PayPal. Links get sent
