@@ -8,8 +8,8 @@ require_once __DIR__ . '/config.php';
  * row by name, so the sheet's column order can change without breaking this.
  *
  * @return array<int, array{id:string, master:string, show_name:string, tour:string,
- *   date_text:string, price_cents:int, screenshots_url:string, encora_url:string, notes:string,
- *   nft_status:string, cast_list:string}>
+ *   date_text:string, language:string, price_cents:int, screenshots_url:string,
+ *   encora_url:string, notes:string, nft_status:string, cast_list:string}>
  */
 function fetch_sheet_videos(string $csvUrl, int $defaultPriceCents): array
 {
@@ -50,6 +50,7 @@ function parse_sheet_csv(string $csv, int $defaultPriceCents): array
     $iNotes = $need('notes');
     $iNftStatus = $need('nft status');
     $iCast = $need('cast');
+    $iLanguage = $need('language');
 
     $videos = [];
     while (($row = fgetcsv($tmp)) !== false) {
@@ -76,6 +77,7 @@ function parse_sheet_csv(string $csv, int $defaultPriceCents): array
             'show_name' => $show,
             'tour' => $tour,
             'date_text' => $date,
+            'language' => $get($iLanguage),
             'price_cents' => $priceCents,
             'screenshots_url' => $get($iScreenshots),
             'encora_url' => $get($iEncora),

@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS videos (
   show_name TEXT NOT NULL,
   tour TEXT,
   date_text TEXT,
+  language TEXT,
   price_cents INTEGER NOT NULL,
   screenshots_url TEXT,
   encora_url TEXT,

@@ -16,9 +16,10 @@ Target host: `fundraiser.prelude.chat`.
    confirmed once seen in PayPal; optionally fires `WEBHOOK_URL` on new
    submissions and confirmations.
 5. `scripts/sync_sheet.php` — pulls the video list/prices from the Google Sheet
-   CSV export hourly (runs inside the container entrypoint). Column order in
-   the sheet can change; columns are matched by header name
-   (`Master`/`Show`/`Tour`/`Date`/`Price`/`Screenshots`/`Encora`/`Notes`).
+CSV export hourly (runs inside the container entrypoint). Column order in
+the sheet can change; columns are matched by header name (`Master`/`Show`/`Tour`/
+`Date`/`NFT Status`/`Cast`/`Notes`/`Language`/`Price`/`Screenshots`/`Encora`).
+   Non-English recordings show their language in the picker details, and the picker can be filtered by language.
    `Price` blank defaults to `DEFAULT_PRICE_CENTS`. New rows get a
    `first_seen_at` timestamp; the picker shows a "New in!" badge for 7 days.
 

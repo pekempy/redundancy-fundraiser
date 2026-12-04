@@ -45,6 +45,9 @@ function migrate_videos_table(PDO $pdo): void
     if (!in_array('cast_list', $columns, true)) {
         $pdo->exec('ALTER TABLE videos ADD COLUMN cast_list TEXT');
     }
+    if (!in_array('language', $columns, true)) {
+        $pdo->exec('ALTER TABLE videos ADD COLUMN language TEXT');
+    }
 }
 
 function migrate_submissions_table(PDO $pdo): void

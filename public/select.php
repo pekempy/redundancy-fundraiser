@@ -7,7 +7,7 @@ require_once __DIR__ . '/../src/view.php';
 $paypalHandle = env('PAYPAL_HANDLE', 'troubledmindtrade');
 
 $videos = db()->query("
-    SELECT id, master, show_name, tour, date_text, price_cents, first_seen_at,
+    SELECT id, master, show_name, tour, date_text, language, price_cents, first_seen_at,
            nft_status, cast_list, notes, screenshots_url, encora_url
     FROM videos
     WHERE active = 1
@@ -17,16 +17,25 @@ $videos = db()->query("
 $shows = [];
 $masters = [];
 $performers = [];
+$languageOptions = [];
 foreach ($videos as $v) {
     $shows[$v['show_name']] = true;
     $masters[$v['master']] = true;
     foreach (extract_performers($v['cast_list']) as $performer) {
         $performers[$performer] = true;
     }
+    foreach (explode(',', (string) $v['language']) as $language) {
+        $language = trim($language);
+        if ($language !== '') {
+            $languageOptions[strtolower($language)] = $language;
+        }
+    }
 }
 $shows = array_keys($shows);
 $masters = array_keys($masters);
 $performers = array_keys($performers);
+$languages = array_values($languageOptions);
+sort($languages, SORT_NATURAL | SORT_FLAG_CASE);
 sort($shows, SORT_NATURAL | SORT_FLAG_CASE);
 sort($masters, SORT_NATURAL | SORT_FLAG_CASE);
 sort($performers, SORT_NATURAL | SORT_FLAG_CASE);
@@ -58,6 +67,12 @@ render_head('Pick your videos');
           <option value="<?= e($master) ?>"><?= e($master) ?></option>
         <?php endforeach; ?>
       </select>
+      <select id="filter-language">
+        <option value="">All languages</option>
+        <?php foreach ($languages as $language): ?>
+          <option value="<?= e(strtolower($language)) ?>"><?= e($language) ?></option>
+        <?php endforeach; ?>
+      </select>
       <div class="tag-input" id="performer-tag-input">
         <span class="tags" id="performer-tags"></span>
         <input type="text" id="filter-performer" placeholder="Type a performer, press Enter" autocomplete="off">
@@ -84,18 +99,23 @@ render_head('Pick your videos');
             ]));
             $nftStatus = trim((string) $v['nft_status']);
             $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
+            $language = trim((string) $v['language']);
+            $hasLanguage = $language !== '' && !in_array(strtolower($language), ['english', 'eng', 'en'], true);
+            $videoLanguages = array_values(array_filter(array_map('trim', explode(',', (string) $v['language']))));
+            $languageTokens = '|' . implode('|', array_map('strtolower', $videoLanguages)) . '|';
             $videoPerformers = extract_performers($v['cast_list']);
             $searchable = strtolower(implode(' ', array_filter([
                 $v['show_name'], $v['tour'], $v['date_text'], $v['master'],
                 $nftStatus, $v['cast_list'], $v['notes'],
             ])));
-            $hasDetails = $v['cast_list'] || $v['notes'] || $v['screenshots_url'] || $v['encora_url'];
+            $hasDetails = $hasLanguage || $v['cast_list'] || $v['notes'] || $v['screenshots_url'] || $v['encora_url'];
           ?>
             <label class="video-item"
               data-search="<?= e($searchable) ?>"
               data-show="<?= e($v['show_name']) ?>"
               data-master="<?= e($v['master']) ?>"
-              data-performers="<?= e(strtolower(implode('|', $videoPerformers))) ?>">
+              data-performers="<?= e(strtolower(implode('|', $videoPerformers))) ?>"
+              data-languages="<?= e($languageTokens) ?>">
               <input type="checkbox" name="videos[]" value="<?= e($v['id']) ?>" data-price="<?= (int) $v['price_cents'] ?>">
               <div class="video-body">
                 <div class="video-top">
@@ -114,6 +134,9 @@ render_head('Pick your videos');
                 <?php if ($hasDetails): ?>
                   <button type="button" class="expand-toggle">Show details <span class="chevron">&#9662;</span></button>
                   <div class="video-details">
+                    <?php if ($hasLanguage): ?>
+                      <div class="language"><strong>Language:</strong> <?= e($language) ?></div>
+                    <?php endif; ?>
                     <?php if ($v['cast_list']): ?>
                       <div class="cast"><strong>Cast:</strong> <?= render_cast($v['cast_list']) ?></div>
                     <?php endif; ?>
@@ -232,6 +255,7 @@ render_head('Pick your videos');
   const searchText = document.getElementById('search-text');
   const filterShow = document.getElementById('filter-show');
   const filterMaster = document.getElementById('filter-master');
+  const filterLanguage = document.getElementById('filter-language');
   const filterPerformer = document.getElementById('filter-performer');
   const performerTagsEl = document.getElementById('performer-tags');
   const performerOptions = Array.from(document.querySelectorAll('#performer-options option')).map(o => o.value);
@@ -352,8 +376,9 @@ render_head('Pick your videos');
     const q = searchText.value.trim().toLowerCase();
     const show = filterShow.value.toLowerCase();
     const master = filterMaster.value.toLowerCase();
+    const language = filterLanguage.value;
     const performerTerms = performerTags.map(p => p.toLowerCase());
-    const active = q !== '' || show !== '' || master !== '' || performerTerms.length > 0;
+    const active = q !== '' || show !== '' || master !== '' || language !== '' || performerTerms.length > 0;
 
     let anyVisible = false;
 
@@ -361,10 +386,11 @@ render_head('Pick your videos');
       const matchesText = q === '' || (item.dataset.search || '').includes(q);
       const matchesShow = show === '' || (item.dataset.show || '').toLowerCase() === show;
       const matchesMaster = master === '' || (item.dataset.master || '').toLowerCase() === master;
+      const matchesLanguage = language === '' || (item.dataset.languages || '||').includes('|' + language + '|');
       const itemPerformers = item.dataset.performers || '';
       const matchesPerformer = performerTerms.length === 0
         || performerTerms.some(term => itemPerformers.includes(term));
-      const matches = matchesText && matchesShow && matchesMaster && matchesPerformer;
+      const matches = matchesText && matchesShow && matchesMaster && matchesLanguage && matchesPerformer;
 
       item.style.display = matches ? '' : 'none';
       if (matches) anyVisible = true;
@@ -390,7 +416,7 @@ render_head('Pick your videos');
     noResults.style.display = anyVisible ? 'none' : '';
   }
 
-  [searchText, filterShow, filterMaster].forEach(el => {
+  [searchText, filterShow, filterMaster, filterLanguage].forEach(el => {
     el.addEventListener('input', applyFilters);
     el.addEventListener('change', applyFilters);
   });
