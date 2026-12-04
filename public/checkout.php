@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 
+// PHP aborts a running script the instant the client disconnects (tab closed,
+// phone locked, navigated away) unless told otherwise. That's a real risk
+// window here: a user closing the tab right after clicking submit could kill
+// this script before the DB transaction below even commits. Finish recording
+// the order regardless of whether the browser is still listening.
+ignore_user_abort(true);
+
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/view.php';
 require_once __DIR__ . '/../src/auth.php';

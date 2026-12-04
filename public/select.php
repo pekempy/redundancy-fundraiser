@@ -268,14 +268,47 @@ render_head('Pick your videos');
   agreementCheckbox.addEventListener('change', updateSummary);
   updateSummary();
 
-  // Open PayPal the instant the user submits, in the same click gesture,
-  // instead of waiting for the server round-trip (DB write + webhook) to finish.
-  form.addEventListener('submit', () => {
+  // Submits via fetch instead of a normal form POST so we can tell "the
+  // request finished, navigate on purpose" apart from "the user tried to
+  // leave while it was still in flight" - a plain form POST fires
+  // beforeunload for both cases identically, so there's no way to only
+  // warn on the second one without this.
+  let submitInFlight = false;
+  window.addEventListener('beforeunload', (e) => {
+    if (submitInFlight) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (submitInFlight) return;
+    submitInFlight = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Submitting...';
+
+    // Open PayPal in the same click gesture as before, popup blockers allow
+    // this because it's still synchronous within the submit handler.
     const amount = (currentTotalCents / 100).toFixed(2);
     const paypalUrl = 'https://paypal.me/' + paypalHandle + '/' + amount;
     window.open(paypalUrl, '_blank', 'noopener');
     paypalOpenedFlag.value = '1';
-    // Let the form's own submission continue to checkout.php as normal.
+
+    fetch(form.action, { method: 'POST', body: new FormData(form) })
+      .then((response) => response.text())
+      .then((html) => {
+        submitInFlight = false; // the real work is done and saved; safe to leave now
+        document.open();
+        document.write(html);
+        document.close();
+      })
+      .catch(() => {
+        submitInFlight = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit';
+        alert('Could not reach the server. Check your connection and try again - nothing has been recorded yet.');
+      });
   });
   // Collapsible card details.
   document.querySelectorAll('.expand-toggle').forEach(btn => {
