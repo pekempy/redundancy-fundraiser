@@ -181,8 +181,9 @@ if ($fundraiserOpen) {
     <p class="muted">
       Pick which recordings you'd like, we'll work out a suggested donation based
       on what you choose, then you donate the total through PayPal. Links get
-      emailed after your donation is confirmed. Allow up to 7 days for delivery;
-      they often arrive sooner.
+      emailed after your donation is confirmed. Most videos arrive within 7 days
+      (often sooner), though bikinibottomday's videos will be sent out in early
+      January once the fundraiser closes.
     </p>
     <a class="btn btn-primary" href="select.php">Pick your videos</a>
     <p class="muted" style="font-size:0.85rem; margin-top:0.75rem;">

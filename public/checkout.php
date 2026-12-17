@@ -159,7 +159,8 @@ render_head('Thanks, almost done');
     <p>
       Complete your donation in the PayPal tab that just opened (amount pre-filled to <?= money($totalCents) ?>).
       Once it's confirmed on our end, we'll email your video links to <strong><?= e($email) ?></strong>.
-      This can take up to <strong>7 days</strong>, so hang tight.
+      Most videos take up to <strong>7 days</strong>, so hang tight. If you picked any
+      <strong>bikinibottomday</strong> videos, those will go out in early January once the fundraiser has closed.
     </p>
     <p class="muted">Didn't see the PayPal tab? <a href="<?= e($paypalUrl) ?>" target="_blank" rel="noopener">Open it here</a>.</p>
   </section>
