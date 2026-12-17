@@ -29,10 +29,13 @@ $languageFlagMap = [
     'spanish (latin)' => '🇲🇽',
 ];
 foreach ($videos as $v) {
-    $shows[$v['show_name']] = true;
-    $masters[$v['master']] = true;
+    $show = (string) $v['show_name'];
+    $master = (string) $v['master'];
+    // Store values (not keys) so numeric titles like "1776" stay strings after deduplication.
+    $shows[$show] = $show;
+    $masters[$master] = $master;
     foreach (extract_performers($v['cast_list']) as $performer) {
-        $performers[$performer] = true;
+        $performers[$performer] = $performer;
     }
     foreach (explode(',', (string) $v['language']) as $language) {
         $language = trim($language);
@@ -41,9 +44,9 @@ foreach ($videos as $v) {
         }
     }
 }
-$shows = array_keys($shows);
-$masters = array_keys($masters);
-$performers = array_keys($performers);
+$shows = array_values($shows);
+$masters = array_values($masters);
+$performers = array_values($performers);
 $languages = array_values($languageOptions);
 sort($languages, SORT_NATURAL | SORT_FLAG_CASE);
 sort($shows, SORT_NATURAL | SORT_FLAG_CASE);
@@ -106,7 +109,7 @@ render_head('Pick your videos');
                 e($v['tour']),
                 e($v['date_text']),
                 e($v['master']),
-            ]));
+            ], static fn(string $part): bool => $part !== ''));
             $nftStatus = trim((string) $v['nft_status']);
             $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
             $language = trim((string) $v['language']);

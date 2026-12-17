@@ -28,7 +28,7 @@ function parse_sheet_csv(string $csv, int $defaultPriceCents): array
     fwrite($tmp, $csv);
     rewind($tmp);
 
-    $header = fgetcsv($tmp);
+    $header = fgetcsv($tmp, 0, ',', '"', '');
     if ($header === false) {
         fclose($tmp);
         return [];
@@ -53,7 +53,7 @@ function parse_sheet_csv(string $csv, int $defaultPriceCents): array
     $iLanguage = $need('language');
 
     $videos = [];
-    while (($row = fgetcsv($tmp)) !== false) {
+    while (($row = fgetcsv($tmp, 0, ',', '"', '')) !== false) {
         $get = static function (?int $idx) use ($row): string {
             if ($idx === null || !array_key_exists($idx, $row)) {
                 return '';
