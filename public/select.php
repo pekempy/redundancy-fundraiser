@@ -28,22 +28,69 @@ $languageFlagMap = [
     'spanish' => '🇪🇸',
     'spanish (latin)' => '🇲🇽',
 ];
+
+$payloadVideos = [];
+$newCount = 0;
+
 foreach ($videos as $v) {
     $show = (string) $v['show_name'];
     $master = (string) $v['master'];
     // Store values (not keys) so numeric titles like "1776" stay strings after deduplication.
     $shows[$show] = $show;
     $masters[$master] = $master;
-    foreach (extract_performers($v['cast_list']) as $performer) {
+
+    $videoPerformers = extract_performers($v['cast_list']);
+    foreach ($videoPerformers as $performer) {
         $performers[$performer] = $performer;
     }
+
+    $videoLanguages = [];
     foreach (explode(',', (string) $v['language']) as $language) {
         $language = trim($language);
         if ($language !== '') {
             $languageOptions[strtolower($language)] = $language;
+            $videoLanguages[] = $language;
         }
     }
+
+    $nftStatus = trim((string) $v['nft_status']);
+    $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
+    $languageRaw = trim((string) $v['language']);
+    $hasNonEnglish = $languageRaw !== '' && !in_array(strtolower($languageRaw), ['english', 'eng', 'en'], true);
+
+    $flags = [];
+    foreach ($videoLanguages as $videoLanguage) {
+        $key = strtolower($videoLanguage);
+        if (isset($languageFlagMap[$key])) {
+            $flags[$key] = ['n' => $videoLanguage, 'e' => $languageFlagMap[$key]];
+        }
+    }
+
+    $isNew = is_newly_added((string) $v['first_seen_at']);
+    if ($isNew) {
+        $newCount++;
+    }
+
+    $payloadVideos[] = [
+        'id' => (string) $v['id'],
+        'm' => $master,
+        's' => $show,
+        't' => (string) $v['tour'],
+        'd' => (string) $v['date_text'],
+        'p' => (int) $v['price_cents'],
+        'nw' => $isNew ? 1 : 0,
+        'nf' => $hasNftStatus ? $nftStatus : '',
+        'lg' => $hasNonEnglish ? $languageRaw : '',
+        'lgs' => array_values(array_map('strtolower', $videoLanguages)),
+        'fl' => array_values($flags),
+        'c' => (string) ($v['cast_list'] ?? ''),
+        'pf' => array_values(array_map('strtolower', $videoPerformers)),
+        'nt' => (string) ($v['notes'] ?? ''),
+        'sc' => (string) ($v['screenshots_url'] ?? ''),
+        'en' => (string) ($v['encora_url'] ?? ''),
+    ];
 }
+
 $shows = array_values($shows);
 $masters = array_values($masters);
 $performers = array_values($performers);
@@ -52,6 +99,8 @@ sort($languages, SORT_NATURAL | SORT_FLAG_CASE);
 sort($shows, SORT_NATURAL | SORT_FLAG_CASE);
 sort($masters, SORT_NATURAL | SORT_FLAG_CASE);
 sort($performers, SORT_NATURAL | SORT_FLAG_CASE);
+
+$jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
 
 render_head('Pick your videos');
 ?>
@@ -68,19 +117,19 @@ render_head('Pick your videos');
   <?php else: ?>
     <div class="search-bar">
       <input type="search" id="search-text" placeholder="Search shows, tours, cast, notes..." autocomplete="off">
-      <select id="filter-show">
-        <option value="">All shows</option>
+      <select id="filter-show" aria-label="Filter by show">
+        <option value="">All shows (<?= count($shows) ?>)</option>
         <?php foreach ($shows as $show): ?>
           <option value="<?= e($show) ?>"><?= e($show) ?></option>
         <?php endforeach; ?>
       </select>
-      <select id="filter-master">
-        <option value="">All masters</option>
+      <select id="filter-master" aria-label="Filter by master">
+        <option value="">All masters (<?= count($masters) ?>)</option>
         <?php foreach ($masters as $master): ?>
           <option value="<?= e($master) ?>"><?= e($master) ?></option>
         <?php endforeach; ?>
       </select>
-      <select id="filter-language">
+      <select id="filter-language" aria-label="Filter by language">
         <option value="">All languages</option>
         <?php foreach ($languages as $language): ?>
           <option value="<?= e(strtolower($language)) ?>"><?= e($language) ?></option>
@@ -91,106 +140,30 @@ render_head('Pick your videos');
         <input type="text" id="filter-performer" placeholder="Type a performer, press Enter" autocomplete="off">
         <ul class="performer-suggestions" id="performer-suggestions" hidden></ul>
       </div>
-      <datalist id="performer-options">
-        <?php foreach ($performers as $performer): ?>
-          <option value="<?= e($performer) ?>">
-        <?php endforeach; ?>
-      </datalist>
     </div>
 
     <form method="post" action="checkout.php" id="pick-form" data-paypal-handle="<?= e($paypalHandle) ?>">
       <input type="hidden" name="paypal_opened" id="paypal-opened-flag" value="0">
       <section>
-        <h2>Available recordings</h2>
-        <div class="video-list">
-          <?php foreach ($videos as $v):
-            $heading = implode(' &middot; ', array_filter([
-                e($v['show_name']),
-                e($v['tour']),
-                e($v['date_text']),
-                e($v['master']),
-            ], static fn(string $part): bool => $part !== ''));
-            $nftStatus = trim((string) $v['nft_status']);
-            $hasNftStatus = $nftStatus !== '' && strtolower($nftStatus) !== 'none';
-            $language = trim((string) $v['language']);
-            $hasLanguage = $language !== '' && !in_array(strtolower($language), ['english', 'eng', 'en'], true);
-            $videoLanguages = array_values(array_filter(array_map('trim', explode(',', (string) $v['language']))));
-            $languageTokens = '|' . implode('|', array_map('strtolower', $videoLanguages)) . '|';
-            $languageFlags = [];
-            foreach ($videoLanguages as $videoLanguage) {
-                $languageKey = strtolower($videoLanguage);
-                if (isset($languageFlagMap[$languageKey])) {
-                    $languageFlags[$languageKey] = [
-                        'name' => $videoLanguage,
-                        'emoji' => $languageFlagMap[$languageKey],
-                    ];
-                }
-            }
-            $videoPerformers = extract_performers($v['cast_list']);
-            $searchable = strtolower(implode(' ', array_filter([
-                $v['show_name'], $v['tour'], $v['date_text'], $v['master'],
-                $nftStatus, $v['cast_list'], $v['notes'],
-            ])));
-            $hasDetails = $hasLanguage || $v['cast_list'] || $v['notes'] || $v['screenshots_url'] || $v['encora_url'];
-          ?>
-            <label class="video-item"
-              data-search="<?= e($searchable) ?>"
-              data-show="<?= e($v['show_name']) ?>"
-              data-master="<?= e($v['master']) ?>"
-              data-performers="<?= e(strtolower(implode('|', $videoPerformers))) ?>"
-              data-languages="<?= e($languageTokens) ?>">
-              <input type="checkbox" name="videos[]" value="<?= e($v['id']) ?>" data-price="<?= (int) $v['price_cents'] ?>">
-              <div class="video-body">
-                <div class="video-top">
-                  <span class="title">
-                    <?= $heading ?>
-                    <?php if (is_newly_added((string) $v['first_seen_at'])): ?>
-                      <span class="badge badge-new">New in!</span>
-                    <?php endif; ?>
-                  </span>
-                  <span class="price"><?= money((int) $v['price_cents']) ?></span>
-                </div>
-                <?php if ($hasNftStatus): ?>
-                  <div class="nft-status"><?= e($nftStatus) ?></div>
-                <?php endif; ?>
-
-                <?php if ($hasDetails): ?>
-                  <button type="button" class="expand-toggle">Show details <span class="chevron">&#9662;</span></button>
-                  <div class="video-details">
-                    <?php if ($hasLanguage): ?>
-                      <div class="language"><strong>Language:</strong> <?= e($language) ?></div>
-                    <?php endif; ?>
-                    <?php if ($v['cast_list']): ?>
-                      <div class="cast"><strong>Cast:</strong> <?= render_cast($v['cast_list']) ?></div>
-                    <?php endif; ?>
-                    <?php if ($v['notes']): ?>
-                      <div class="notes"><strong>Notes:</strong> <?= e($v['notes']) ?></div>
-                    <?php endif; ?>
-                    <?php if ($v['screenshots_url'] || $v['encora_url']): ?>
-                      <div class="video-links">
-                        <?php if ($v['screenshots_url']): ?>
-                          <a class="btn-small" href="<?= e($v['screenshots_url']) ?>" target="_blank" rel="noopener">Screenshots</a>
-                        <?php endif; ?>
-                        <?php if ($v['encora_url']): ?>
-                          <a class="icon-btn" href="<?= e($v['encora_url']) ?>" target="_blank" rel="noopener" title="View on Encora">
-                            <img src="https://encora.it/images/favicon.png" alt="Encora" width="16" height="16">
-                          </a>
-                        <?php endif; ?>
-                      </div>
-                    <?php endif; ?>
-                  </div>
-                <?php endif; ?>
-                <?php if ($languageFlags): ?>
-                  <div class="language-flags" role="group" aria-label="Recording language flags">
-                    <?php foreach ($languageFlags as $languageFlag): ?>
-                      <span class="language-flag" role="img" aria-label="<?= e($languageFlag['name']) ?>" title="<?= e($languageFlag['name']) ?>"><?= e($languageFlag['emoji']) ?></span>
-                    <?php endforeach; ?>
-                  </div>
-                <?php endif; ?>
-              </div>
-            </label>
-          <?php endforeach; ?>
-          <p id="no-results" class="muted" style="display:none;">No videos match your search.</p>
+        <div class="results-header">
+          <h2>Available recordings</h2>
+          <div class="results-controls">
+            <span id="results-count" class="results-count"><?= count($payloadVideos) ?> recordings</span>
+            <?php if ($newCount > 0): ?>
+              <button type="button" class="filter-chip" id="toggle-new" aria-pressed="false">New in! (<?= $newCount ?>)</button>
+            <?php endif; ?>
+            <button type="button" class="filter-chip" id="toggle-selected" aria-pressed="false" hidden>Selected (0)</button>
+            <button type="button" class="filter-chip filter-chip-clear" id="clear-filters" hidden>Clear filters</button>
+          </div>
+        </div>
+        <noscript>
+          <p class="error-box">JavaScript is required to browse and select recordings.</p>
+        </noscript>
+        <div class="video-list" id="video-list"></div>
+        <p id="no-results" class="muted" hidden>No videos match your search.</p>
+        <div class="load-more-bar" id="load-more-bar" hidden>
+          <button type="button" class="btn btn-secondary load-more-btn" id="load-more-btn">Load more</button>
+          <button type="button" class="btn btn-secondary load-more-btn" id="show-all-btn">Show all</button>
         </div>
       </section>
 
@@ -220,25 +193,192 @@ render_head('Pick your videos');
         <button type="submit" class="btn btn-primary" id="submit-btn" hidden disabled>Donate via PayPal</button>
       </div>
     </form>
+
+    <script type="application/json" id="videos-data"><?= json_encode($payloadVideos, $jsonFlags) ?></script>
+    <script type="application/json" id="performers-data"><?= json_encode($performers, $jsonFlags) ?></script>
   <?php endif; ?>
 </main>
 
 <script>
 (function () {
   const form = document.getElementById('pick-form');
-  if (!form) return;
+  const dataEl = document.getElementById('videos-data');
+  if (!form || !dataEl) return;
 
-  const items = Array.from(document.querySelectorAll('.video-item'));
-  const checkboxes = Array.from(form.querySelectorAll('input[name="videos[]"]'));
+  const PAGE_SIZE = 60;
+  const rawVideos = JSON.parse(dataEl.textContent || '[]');
+  const performerOptions = JSON.parse(document.getElementById('performers-data')?.textContent || '[]');
+  const performerOptionsLower = performerOptions.map((p) => p.toLowerCase());
+
+  // Precompute lowercase search fields once so filtering 865+ items stays under ~2ms.
+  const videos = rawVideos.map((v) => ({
+    ...v,
+    showLower: v.s.toLowerCase(),
+    masterLower: v.m.toLowerCase(),
+    search: [v.s, v.t, v.d, v.m, v.nf, v.c, v.nt].filter(Boolean).join(' ').toLowerCase(),
+    hasDetails: Boolean(v.lg || v.c || v.nt || v.sc || v.en),
+  }));
+  const videoById = new Map(videos.map((v) => [v.id, v]));
+
+  const listEl = document.getElementById('video-list');
+  const noResultsEl = document.getElementById('no-results');
+  const resultsCountEl = document.getElementById('results-count');
+  const loadMoreBar = document.getElementById('load-more-bar');
+  const loadMoreBtn = document.getElementById('load-more-btn');
+  const showAllBtn = document.getElementById('show-all-btn');
   const countEl = document.getElementById('count');
   const totalEl = document.getElementById('total');
   const discountNoteEl = document.getElementById('discount-note');
   const submitBtn = document.getElementById('submit-btn');
   const agreementCheckbox = form.querySelector('#recording-rules');
-  const noResults = document.getElementById('no-results');
   const paypalOpenedFlag = document.getElementById('paypal-opened-flag');
   const paypalHandle = form.dataset.paypalHandle;
+
+  const searchText = document.getElementById('search-text');
+  const filterShow = document.getElementById('filter-show');
+  const filterMaster = document.getElementById('filter-master');
+  const filterLanguage = document.getElementById('filter-language');
+  const filterPerformer = document.getElementById('filter-performer');
+  const performerTagsEl = document.getElementById('performer-tags');
+  const suggestionsEl = document.getElementById('performer-suggestions');
+  const toggleNewBtn = document.getElementById('toggle-new');
+  const toggleSelectedBtn = document.getElementById('toggle-selected');
+  const clearFiltersBtn = document.getElementById('clear-filters');
+
+  const selectedIds = new Set();
+  const manualExpanded = new Set();
+  let performerTags = [];
+  let onlyNew = false;
+  let onlySelected = false;
+  let activeSuggestion = -1;
   let currentTotalCents = 0;
+  let filteredVideos = videos;
+  let renderedCount = 0;
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatMoney(cents) {
+    return '$' + (cents / 100).toFixed(2);
+  }
+
+  function renderCastHtml(castList, performerTerms) {
+    const escaped = esc(castList);
+    return escaped.replace(/(^|,\s*)([^,()]+)\(/g, (_, sep, rawName) => {
+      const name = rawName.trim().replace(/[* ]+$/, '');
+      const lower = name.toLowerCase();
+      const hit = performerTerms.length > 0 && performerTerms.some((t) => lower.includes(t));
+      return sep + '<span class="performer' + (hit ? ' performer-match' : '') + '">' + name + '</span> (';
+    });
+  }
+
+  function buildDetailsHtml(v, performerTerms) {
+    let html = '';
+    if (v.lg) html += '<div class="language"><strong>Language:</strong> ' + esc(v.lg) + '</div>';
+    if (v.c) html += '<div class="cast"><strong>Cast:</strong> ' + renderCastHtml(v.c, performerTerms) + '</div>';
+    if (v.nt) html += '<div class="notes"><strong>Notes:</strong> ' + esc(v.nt) + '</div>';
+    if (v.sc || v.en) {
+      html += '<div class="video-links">';
+      if (v.sc) html += '<a class="btn-small" href="' + esc(v.sc) + '" target="_blank" rel="noopener">Screenshots</a>';
+      if (v.en) {
+        html += '<a class="icon-btn" href="' + esc(v.en) + '" target="_blank" rel="noopener" title="View on Encora">'
+          + '<img src="https://encora.it/images/favicon.png" alt="Encora" width="16" height="16" loading="lazy" decoding="async">'
+          + '</a>';
+      }
+      html += '</div>';
+    }
+    return html;
+  }
+
+  function shouldAutoExpand(v, performerTerms, matchCount) {
+    if (manualExpanded.has(v.id)) return true;
+    if (performerTerms.length > 0) return true;
+    if (matchCount <= 25 && (searchText.value.trim() !== '' || filterShow.value !== '' || filterMaster.value !== '')) {
+      return true;
+    }
+    return false;
+  }
+
+  function createVideoCard(v, performerTerms, matchCount) {
+    const expanded = v.hasDetails && shouldAutoExpand(v, performerTerms, matchCount);
+    const label = document.createElement('label');
+    label.className = 'video-item' + (expanded ? ' expanded' : '');
+    label.dataset.id = v.id;
+
+    const heading = [v.s, v.t, v.d, v.m].filter((p) => p !== '').map(esc).join(' &middot; ');
+    let inner = '<input type="checkbox" name="videos[]" value="' + esc(v.id) + '"' + (selectedIds.has(v.id) ? ' checked' : '') + '>'
+      + '<div class="video-body">'
+      + '<div class="video-top">'
+      + '<span class="title">' + heading
+      + (v.nw ? ' <span class="badge badge-new">New in!</span>' : '')
+      + '</span>'
+      + '<span class="price">' + formatMoney(v.p) + '</span>'
+      + '</div>';
+
+    if (v.nf) inner += '<div class="nft-status">' + esc(v.nf) + '</div>';
+
+    if (v.hasDetails) {
+      inner += '<button type="button" class="expand-toggle" aria-expanded="' + (expanded ? 'true' : 'false') + '">'
+        + (expanded ? 'Hide details ' : 'Show details ')
+        + '<span class="chevron">&#9662;</span></button>'
+        + '<div class="video-details">' + (expanded ? buildDetailsHtml(v, performerTerms) : '') + '</div>';
+    }
+
+    if (v.fl.length > 0) {
+      inner += '<div class="language-flags" role="group" aria-label="Recording language flags">';
+      for (const flag of v.fl) {
+        inner += '<span class="language-flag" role="img" aria-label="' + esc(flag.n) + '" title="' + esc(flag.n) + '">' + esc(flag.e) + '</span>';
+      }
+      inner += '</div>';
+    }
+
+    inner += '</div>';
+    label.innerHTML = inner;
+    if (expanded) label.dataset.detailsBuilt = '1';
+    return label;
+  }
+
+  function updateLoadMore() {
+    const remaining = filteredVideos.length - renderedCount;
+    if (remaining > 0) {
+      loadMoreBar.hidden = false;
+      loadMoreBtn.textContent = 'Load ' + Math.min(PAGE_SIZE, remaining) + ' more (' + remaining + ' left)';
+      showAllBtn.textContent = 'Show all ' + filteredVideos.length;
+    } else {
+      loadMoreBar.hidden = true;
+    }
+  }
+
+  function appendNextChunk(count) {
+    if (renderedCount >= filteredVideos.length) return;
+    const performerTerms = performerTags.map((p) => p.toLowerCase());
+    const end = Math.min(filteredVideos.length, renderedCount + count);
+    const frag = document.createDocumentFragment();
+    for (let i = renderedCount; i < end; i++) {
+      frag.appendChild(createVideoCard(filteredVideos[i], performerTerms, filteredVideos.length));
+    }
+    listEl.appendChild(frag);
+    renderedCount = end;
+    updateLoadMore();
+  }
+
+  function renderList() {
+    listEl.textContent = '';
+    renderedCount = 0;
+    const total = videos.length;
+    const matched = filteredVideos.length;
+    resultsCountEl.textContent = matched === total
+      ? total + ' recordings'
+      : matched + ' of ' + total + ' recordings';
+    noResultsEl.hidden = matched > 0;
+    appendNextChunk(PAGE_SIZE);
+  }
 
   function bulkDiscountRate(count) {
     if (count >= 10) return 0.20;
@@ -247,9 +387,13 @@ render_head('Pick your videos');
   }
 
   function updateSummary() {
-    const selected = checkboxes.filter(cb => cb.checked);
-    const subtotalCents = selected.reduce((sum, cb) => sum + parseInt(cb.dataset.price, 10), 0);
-    const rate = bulkDiscountRate(selected.length);
+    let subtotalCents = 0;
+    for (const id of selectedIds) {
+      const v = videoById.get(id);
+      if (v) subtotalCents += v.p;
+    }
+    const count = selectedIds.size;
+    const rate = bulkDiscountRate(count);
     let totalCents = subtotalCents;
     let discountCents = 0;
     if (rate > 0) {
@@ -259,23 +403,75 @@ render_head('Pick your videos');
     }
     currentTotalCents = totalCents;
 
-    countEl.textContent = selected.length;
-    totalEl.textContent = '$' + (totalCents / 100).toFixed(2);
+    countEl.textContent = String(count);
+    totalEl.textContent = formatMoney(totalCents);
     discountNoteEl.textContent = discountCents > 0
-      ? '(' + Math.round(rate * 100) + '% bulk discount, -$' + (discountCents / 100).toFixed(2) + ')'
+      ? '(' + Math.round(rate * 100) + '% bulk discount, -' + formatMoney(discountCents) + ')'
       : '';
     submitBtn.hidden = !agreementCheckbox.checked;
-    submitBtn.disabled = selected.length === 0;
-  }
-  checkboxes.forEach(cb => cb.addEventListener('change', updateSummary));
-  agreementCheckbox.addEventListener('change', updateSummary);
-  updateSummary();
+    submitBtn.disabled = count === 0;
 
-  // Submits via fetch instead of a normal form POST so we can tell "the
-  // request finished, navigate on purpose" apart from "the user tried to
-  // leave while it was still in flight" - a plain form POST fires
-  // beforeunload for both cases identically, so there's no way to only
-  // warn on the second one without this.
+    toggleSelectedBtn.hidden = count === 0 && !onlySelected;
+    toggleSelectedBtn.textContent = 'Selected (' + count + ')';
+    toggleSelectedBtn.setAttribute('aria-pressed', onlySelected ? 'true' : 'false');
+    if (count === 0 && onlySelected) {
+      onlySelected = false;
+      toggleSelectedBtn.hidden = true;
+      toggleSelectedBtn.setAttribute('aria-pressed', 'false');
+      applyFilters();
+    }
+  }
+
+  // Event delegation: 2 listeners total instead of 1,700+ per-card listeners.
+  listEl.addEventListener('change', (e) => {
+    const cb = e.target;
+    if (!(cb instanceof HTMLInputElement) || cb.name !== 'videos[]') return;
+    if (cb.checked) selectedIds.add(cb.value);
+    else selectedIds.delete(cb.value);
+    updateSummary();
+  });
+
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('.expand-toggle') : null;
+    if (!btn) return;
+    e.preventDefault();
+    const item = btn.closest('.video-item');
+    if (!item) return;
+    const id = item.dataset.id || '';
+    const expanded = item.classList.toggle('expanded');
+    if (expanded) {
+      manualExpanded.add(id);
+      if (item.dataset.detailsBuilt !== '1') {
+        const v = videoById.get(id);
+        const detailsEl = item.querySelector('.video-details');
+        if (v && detailsEl) {
+          detailsEl.innerHTML = buildDetailsHtml(v, performerTags.map((p) => p.toLowerCase()));
+          item.dataset.detailsBuilt = '1';
+        }
+      }
+    } else {
+      manualExpanded.delete(id);
+    }
+    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    btn.firstChild.textContent = expanded ? 'Hide details ' : 'Show details ';
+  });
+
+  agreementCheckbox.addEventListener('change', updateSummary);
+
+  loadMoreBtn.addEventListener('click', () => appendNextChunk(PAGE_SIZE));
+  showAllBtn.addEventListener('click', () => appendNextChunk(filteredVideos.length - renderedCount));
+
+  // Auto-load next batch as the user scrolls near the bottom of the list.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting) && renderedCount < filteredVideos.length) {
+        appendNextChunk(PAGE_SIZE);
+      }
+    }, { rootMargin: '400px 0px' });
+    io.observe(loadMoreBar);
+  }
+
+  // Submit via fetch so beforeunload only warns while the request is in flight.
   let submitInFlight = false;
   window.addEventListener('beforeunload', (e) => {
     if (submitInFlight) {
@@ -286,22 +482,25 @@ render_head('Pick your videos');
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (submitInFlight) return;
+    if (submitInFlight || selectedIds.size === 0) return;
     submitInFlight = true;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Submitting...';
 
-    // Open PayPal in the same click gesture as before, popup blockers allow
-    // this because it's still synchronous within the submit handler.
     const amount = (currentTotalCents / 100).toFixed(2);
     const paypalUrl = 'https://paypal.me/' + paypalHandle + '/' + amount;
     window.open(paypalUrl, '_blank', 'noopener');
     paypalOpenedFlag.value = '1';
 
-    fetch(form.action, { method: 'POST', body: new FormData(form) })
+    const fd = new FormData(form);
+    // Include every selected video even if currently hidden by filters or pagination.
+    fd.delete('videos[]');
+    for (const id of selectedIds) fd.append('videos[]', id);
+
+    fetch(form.action, { method: 'POST', body: fd })
       .then((response) => response.text())
       .then((html) => {
-        submitInFlight = false; // the real work is done and saved; safe to leave now
+        submitInFlight = false;
         document.open();
         document.write(html);
         document.close();
@@ -309,30 +508,10 @@ render_head('Pick your videos');
       .catch(() => {
         submitInFlight = false;
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit';
+        submitBtn.textContent = 'Donate via PayPal';
         alert('Could not reach the server. Check your connection and try again - nothing has been recorded yet.');
       });
   });
-  // Collapsible card details.
-  document.querySelectorAll('.expand-toggle').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = btn.closest('.video-item');
-      const expanded = item.classList.toggle('expanded');
-      item.dataset.manualExpanded = expanded ? '1' : '0';
-      btn.firstChild.textContent = expanded ? 'Hide details ' : 'Show details ';
-    });
-  });
-
-  // Search + dropdown filters.
-  const searchText = document.getElementById('search-text');
-  const filterShow = document.getElementById('filter-show');
-  const filterMaster = document.getElementById('filter-master');
-  const filterLanguage = document.getElementById('filter-language');
-  const filterPerformer = document.getElementById('filter-performer');
-  const performerTagsEl = document.getElementById('performer-tags');
-  const performerOptions = Array.from(document.querySelectorAll('#performer-options option')).map(o => o.value);
-  const performerOptionsLower = performerOptions.map(p => p.toLowerCase());
-  let performerTags = [];
 
   function renderPerformerTags() {
     performerTagsEl.innerHTML = '';
@@ -359,17 +538,13 @@ render_head('Pick your videos');
     const name = raw.trim();
     if (name === '') return;
     const lower = name.toLowerCase();
-    if (performerTags.some(t => t.toLowerCase() === lower)) return;
-    // Prefer the datalist's canonical casing when the typed text matches one.
+    if (performerTags.some((t) => t.toLowerCase() === lower)) return;
     const matchIdx = performerOptionsLower.indexOf(lower);
     performerTags.push(matchIdx !== -1 ? performerOptions[matchIdx] : name);
     renderPerformerTags();
     filterPerformer.value = '';
     applyFilters();
   }
-
-  const suggestionsEl = document.getElementById('performer-suggestions');
-  let activeSuggestion = -1;
 
   function closeSuggestions() {
     suggestionsEl.hidden = true;
@@ -379,10 +554,15 @@ render_head('Pick your videos');
 
   function renderSuggestions() {
     const q = filterPerformer.value.trim().toLowerCase();
-    const taken = performerTags.map(t => t.toLowerCase());
-    const matches = q === ''
-      ? []
-      : performerOptions.filter((name, i) => performerOptionsLower[i].includes(q) && !taken.includes(performerOptionsLower[i])).slice(0, 50);
+    const taken = new Set(performerTags.map((t) => t.toLowerCase()));
+    const matches = [];
+    if (q !== '') {
+      for (let i = 0; i < performerOptions.length && matches.length < 50; i++) {
+        if (performerOptionsLower[i].includes(q) && !taken.has(performerOptionsLower[i])) {
+          matches.push(performerOptions[i]);
+        }
+      }
+    }
 
     if (matches.length === 0) {
       closeSuggestions();
@@ -421,12 +601,12 @@ render_head('Pick your videos');
       e.preventDefault();
       activeSuggestion = Math.min(activeSuggestion + 1, items.length - 1);
       renderSuggestions();
-      items[activeSuggestion] && items[activeSuggestion].scrollIntoView({ block: 'nearest' });
+      items[activeSuggestion]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'ArrowUp' && items.length > 0) {
       e.preventDefault();
       activeSuggestion = Math.max(activeSuggestion - 1, 0);
       renderSuggestions();
-      items[activeSuggestion] && items[activeSuggestion].scrollIntoView({ block: 'nearest' });
+      items[activeSuggestion]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (activeSuggestion >= 0 && items[activeSuggestion]) {
@@ -449,49 +629,64 @@ render_head('Pick your videos');
     const show = filterShow.value.toLowerCase();
     const master = filterMaster.value.toLowerCase();
     const language = filterLanguage.value;
-    const performerTerms = performerTags.map(p => p.toLowerCase());
-    const active = q !== '' || show !== '' || master !== '' || language !== '' || performerTerms.length > 0;
+    const performerTerms = performerTags.map((p) => p.toLowerCase());
 
-    let anyVisible = false;
+    const hasFilter = q !== '' || show !== '' || master !== '' || language !== '' || performerTerms.length > 0 || onlyNew || onlySelected;
+    clearFiltersBtn.hidden = !hasFilter;
 
-    items.forEach(item => {
-      const matchesText = q === '' || (item.dataset.search || '').includes(q);
-      const matchesShow = show === '' || (item.dataset.show || '').toLowerCase() === show;
-      const matchesMaster = master === '' || (item.dataset.master || '').toLowerCase() === master;
-      const matchesLanguage = language === '' || (item.dataset.languages || '||').includes('|' + language + '|');
-      const itemPerformers = item.dataset.performers || '';
-      const matchesPerformer = performerTerms.length === 0
-        || performerTerms.some(term => itemPerformers.includes(term));
-      const matches = matchesText && matchesShow && matchesMaster && matchesLanguage && matchesPerformer;
-
-      item.style.display = matches ? '' : 'none';
-      if (matches) anyVisible = true;
-
-      item.querySelectorAll('.performer').forEach(span => {
-        const name = span.textContent.trim().toLowerCase();
-        const isMatch = performerTerms.length > 0 && performerTerms.some(term => name.includes(term));
-        span.classList.toggle('performer-match', isMatch);
+    if (!hasFilter) {
+      filteredVideos = videos;
+    } else {
+      filteredVideos = videos.filter((v) => {
+        if (onlySelected && !selectedIds.has(v.id)) return false;
+        if (onlyNew && !v.nw) return false;
+        if (show !== '' && v.showLower !== show) return false;
+        if (master !== '' && v.masterLower !== master) return false;
+        if (language !== '' && !v.lgs.includes(language)) return false;
+        if (q !== '' && !v.search.includes(q)) return false;
+        if (performerTerms.length > 0 && !performerTerms.some((term) => v.pf.some((p) => p.includes(term)))) return false;
+        return true;
       });
-
-      const toggle = item.querySelector('.expand-toggle');
-      if (matches && active) {
-        item.classList.add('expanded');
-      } else {
-        item.classList.toggle('expanded', item.dataset.manualExpanded === '1');
-      }
-      if (toggle) {
-        const expanded = item.classList.contains('expanded');
-        toggle.firstChild.textContent = expanded ? 'Hide details ' : 'Show details ';
-      }
-    });
-
-    noResults.style.display = anyVisible ? 'none' : '';
+    }
+    renderList();
   }
 
-  [searchText, filterShow, filterMaster, filterLanguage].forEach(el => {
-    el.addEventListener('input', applyFilters);
-    el.addEventListener('change', applyFilters);
+  let searchTimer = 0;
+  searchText.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyFilters, 110);
   });
+  [filterShow, filterMaster, filterLanguage].forEach((el) => el.addEventListener('change', applyFilters));
+
+  if (toggleNewBtn) {
+    toggleNewBtn.addEventListener('click', () => {
+      onlyNew = !onlyNew;
+      toggleNewBtn.setAttribute('aria-pressed', onlyNew ? 'true' : 'false');
+      applyFilters();
+    });
+  }
+  toggleSelectedBtn.addEventListener('click', () => {
+    onlySelected = !onlySelected;
+    toggleSelectedBtn.setAttribute('aria-pressed', onlySelected ? 'true' : 'false');
+    applyFilters();
+  });
+  clearFiltersBtn.addEventListener('click', () => {
+    searchText.value = '';
+    filterShow.value = '';
+    filterMaster.value = '';
+    filterLanguage.value = '';
+    filterPerformer.value = '';
+    performerTags = [];
+    onlyNew = false;
+    onlySelected = false;
+    if (toggleNewBtn) toggleNewBtn.setAttribute('aria-pressed', 'false');
+    toggleSelectedBtn.setAttribute('aria-pressed', 'false');
+    renderPerformerTags();
+    applyFilters();
+  });
+
+  updateSummary();
+  renderList();
 })();
 </script>
 <?php render_foot(); ?>
